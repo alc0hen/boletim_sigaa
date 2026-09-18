@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
 from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy import text
+from sqlalchemy import text, event
 import secrets
 from quart import session, request, abort
 from functools import wraps
@@ -19,6 +19,14 @@ def init_db(database_url: str, **engine_kwargs):
     elif database_url.startswith('sqlite:///'):
         database_url = database_url.replace('sqlite:///', 'sqlite+aiosqlite:///', 1)
     engine = create_async_engine(database_url, **engine_kwargs)
+    if 'sqlite' in database_url:
+        @event.listens_for(engine.sync_engine, 'connect')
+        def _set_sqlite_pragma(dbapi_connection, connection_record):
+            cursor = dbapi_connection.cursor()
+            cursor.execute('PRAGMA journal_mode=WAL')
+            cursor.execute('PRAGMA busy_timeout=5000')
+            cursor.execute('PRAGMA synchronous=NORMAL')
+            cursor.close()
     db_session = async_sessionmaker(engine, expire_on_commit=False)
 
 async def create_tables():
@@ -78,14 +86,14 @@ class GoogleOAuth:
 
     async def exchange_code(self, code: str, redirect_uri: str) -> dict:
         import httpx
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.post(self.TOKEN_URL, data={'client_id': self.client_id, 'client_secret': self.client_secret, 'code': code, 'grant_type': 'authorization_code', 'redirect_uri': redirect_uri})
             resp.raise_for_status()
             return resp.json()
 
     async def get_userinfo(self, access_token: str) -> dict:
         import httpx
-        async with httpx.AsyncClient() as client:
+        async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(self.USERINFO_URL, headers={'Authorization': f'Bearer {access_token}'})
             resp.raise_for_status()
             return resp.json()

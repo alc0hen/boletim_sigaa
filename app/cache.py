@@ -25,7 +25,7 @@ async def get(namespace: str, identifier: str) -> Optional[Any]:
         raw = await client.get(key)
     except Exception as exc:
         logger.warning('Redis GET failed for %s: %s', key, exc)
-        if key in _local_cache:
+        if namespace != _TEMP_PWD_NS and key in _local_cache:
             val, exp = _local_cache[key]
             if time.time() < exp:
                 return val
@@ -46,7 +46,8 @@ async def set(namespace: str, identifier: str, value: Any, ttl: Optional[int]=No
         await client.set(key, json.dumps(value), ex=resolved_ttl)
     except Exception as exc:
         logger.warning('Redis SET failed for %s: %s', key, exc)
-        _local_cache[key] = (value, time.time() + resolved_ttl)
+        if namespace != _TEMP_PWD_NS:
+            _local_cache[key] = (value, time.time() + resolved_ttl)
 
 async def delete(namespace: str, identifier: str) -> None:
     key = _make_key(namespace, identifier)
@@ -87,3 +88,21 @@ async def get_temp_password(ref: str) -> Optional[str]:
 async def clear_temp_password(ref: str) -> None:
     if ref:
         await delete(_TEMP_PWD_NS, ref)
+
+async def run_redis_test():
+    import uuid
+    import asyncio
+    try:
+        await asyncio.sleep(1)
+        test_key = f'startup_test:{uuid.uuid4().hex}'
+        test_val = f'test_value_{time.time()}'
+        logger.info('🔄 Iniciando teste de conectividade (SET e GET) no Redis...')
+        await client.set(test_key, test_val, ex=10)
+        retrieved_val = await client.get(test_key)
+        if retrieved_val == test_val:
+            logger.info('✅ Redis: Troca de informações concluída com sucesso! Conexão estável.')
+        else:
+            logger.error(f'❌ Redis: Falha de integridade. Esperado {test_val}, recebido {retrieved_val}')
+        await client.delete(test_key)
+    except Exception as e:
+        logger.error(f'❌ Redis: Falha completa na comunicação durante o teste de startup: {e}')

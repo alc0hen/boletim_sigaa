@@ -76,8 +76,6 @@ class SigaaLoginImpl(SigaaLogin):
             from .exceptions import SigaaQuestionnaireError
             raise SigaaQuestionnaireError('Acesso bloqueado por Questionário de Avaliação obrigatório no SIGAA.')
         if 'Entrar no Sistema' in page.body or 'Usuário e/ou senha inválidos' in page.body:
-            if 'Usuário e/ou senha inválidos' in page.body:
-                raise SigaaInvalidCredentials('SIGAA: Invalid credentials.')
-            raise ValueError('SIGAA: Invalid response after login attempt (Check credentials or system status).')
+            raise SigaaInvalidCredentials('SIGAA: Invalid credentials or response after login attempt.')
         self.login_status = True
         return page

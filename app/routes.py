@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from .models import User, LinkedAccount, Disciplina, Professor, Avaliacao, VotoControle, Config, compute_vote_hash, get_cipher_suite
 import asyncio
 import hmac
+import secrets
 import ipaddress
 from .cache import get as cache_get, set as cache_set, delete as cache_delete
 import json
@@ -18,6 +19,7 @@ import aiohttp
 import logging
 import time
 import unicodedata
+from typing import Optional, Any, Dict, List
 from datetime import datetime, timedelta
 bp = Blueprint('main', __name__)
 logger = logging.getLogger(__name__)
@@ -168,6 +170,17 @@ def _inst_type(inst_str=None):
     except KeyError:
         return InstitutionType.IFAL
 
+def _pwd_ref() -> Optional[str]:
+    return session.get('sigaa_pwd_ref')
+
+async def _store_temp_password(password: str) -> str:
+    from app import cache
+    ref = secrets.token_hex(24)
+    session['sigaa_pwd_ref'] = ref
+    session.pop('sigaa_temp_password', None)
+    await cache.set_temp_password(ref, password)
+    return ref
+
 async def _load_credentials(db=None):
     active_account_id = session.get('active_account_id')
     if active_account_id:
@@ -181,11 +194,20 @@ async def _load_credentials(db=None):
                         return {'username': account.username, 'password': password}
             except Exception as e:
                 logger.warning(f'Falha ao ler credenciais da conta vinculada: {e}')
+    username = session.get('username')
+    if not username:
+        return None
+    ref = _pwd_ref()
+    if ref:
+        from app import cache
+        password = await cache.get_temp_password(ref)
+        if password:
+            return {'username': username, 'password': password}
     encrypted = session.get('sigaa_temp_password')
-    if encrypted and session.get('username'):
+    if encrypted:
         try:
             cipher = get_cipher_suite()
-            return {'username': session['username'], 'password': cipher.decrypt(encrypted.encode('utf-8')).decode('utf-8')}
+            return {'username': username, 'password': cipher.decrypt(encrypted.encode('utf-8')).decode('utf-8')}
         except Exception as e:
             logger.warning(f'Falha ao decifrar a senha temporária da sessão: {e}')
     return None
@@ -249,8 +271,19 @@ def _save_gateway(gateway):
     if login_info and login_info.get('name'):
         session['sigaa_name'] = login_info['name']
 
-def _clear_sigaa_session():
+async def _clear_sigaa_session():
+    ref = session.pop('sigaa_pwd_ref', None)
+    if ref:
+        from app import cache
+        try:
+            await cache.clear_temp_password(ref)
+        except Exception as e:
+            logger.warning(f'Erro ao limpar senha temporária do cache: {e}')
     session.pop('sigaa_state', None)
+    session.pop('sigaa_temp_password', None)
+    session.pop('sigaa_url', None)
+    session.pop('sigaa_inst', None)
+    session.pop('sigaa_name', None)
 
 def _active_student_bonds(bonds):
     return [b for b in bonds if b.get('status') == 'active' and b.get('type') == 'student']
@@ -296,8 +329,7 @@ async def login():
             await _login_limiter.reset(f'login:{_client_ip()}')
             _save_gateway(gateway)
             session['username'] = username
-            cipher = get_cipher_suite()
-            session['sigaa_temp_password'] = cipher.encrypt(password.encode('utf-8')).decode('utf-8')
+            await _store_temp_password(password)
             try:
                 import uuid
                 async with db_session() as s:
@@ -498,7 +530,7 @@ async def unlink_account(id):
             await s.commit()
             if session.get('active_account_id') == id:
                 session.pop('active_account_id', None)
-                _clear_sigaa_session()
+                await _clear_sigaa_session()
                 user = await s.get(User, session['user_id'])
                 if user and user.linked_accounts:
                     session['active_account_id'] = user.linked_accounts[0].id
@@ -512,13 +544,13 @@ async def activate_account(id):
         account = await s.get(LinkedAccount, id)
         if account and account.user_id == session['user_id']:
             session['active_account_id'] = account.id
-            _clear_sigaa_session()
+            await _clear_sigaa_session()
     return redirect(url_for('main.dashboard'))
 
 @bp.route('/dashboard')
 async def dashboard():
     if request.args.get('reauth') == '1':
-        _clear_sigaa_session()
+        await _clear_sigaa_session()
         return redirect(url_for('main.dashboard'))
     user = None
     linked_accounts = []
@@ -561,14 +593,13 @@ async def dashboard():
     active_id = session.get('active_account_id')
     if active_id and linked_accounts:
         account = next((a for a in linked_accounts if a.id == active_id), None)
-        if account and account.history_json:
-            try:
-                cipher = get_cipher_suite()
-                initial_profile = json.loads(cipher.decrypt(account.history_json.encode('utf-8')).decode('utf-8'))
-                initial_profile = await _inject_exigencia_medias(session.get('sigaa_inst', 'UFAL'), initial_profile)
-            except Exception as e:
-                logger.warning(f'Falha ao montar o perfil inicial do dashboard: {e}')
-                initial_profile = None
+        if account:
+            initial_profile = account.get_history()
+            if initial_profile:
+                try:
+                    initial_profile = await _inject_exigencia_medias(session.get('sigaa_inst', 'UFAL'), initial_profile)
+                except Exception as e:
+                    logger.warning(f'Falha ao montar o perfil inicial do dashboard: {e}')
 
     conf_inicio = await g.db_session.execute(select(Config).filter_by(key='matricula_inicio'))
     conf_inicio = conf_inicio.scalars().first()
@@ -576,7 +607,9 @@ async def dashboard():
     conf_fim = conf_fim.scalars().first()
     is_matricula_period = False
     
-    if conf_inicio and conf_fim and conf_inicio.value and conf_fim.value:
+    if os.environ.get('matricula') == '1' or os.environ.get('MATRICULA') == '1':
+        is_matricula_period = True
+    elif conf_inicio and conf_fim and conf_inicio.value and conf_fim.value:
         try:
             start_date = datetime.strptime(conf_inicio.value, '%Y-%m-%d').date()
             end_date = datetime.strptime(conf_fim.value, '%Y-%m-%d').date()
@@ -658,15 +691,18 @@ async def academic_profile():
             logger.info('Redis cache hit for academic profile')
             return jsonify(_scrub_active_semester_from_cache(cached))
     cached_history_raw = None
-    if linked_account and linked_account.history_json:
+    if linked_account:
         try:
-            cipher = get_cipher_suite()
-            decrypted_json = cipher.decrypt(linked_account.history_json.encode('utf-8')).decode('utf-8')
-            cached_data = json.loads(decrypted_json)
-            cached_history_raw = cached_data.get('history_raw')
-            if not force_update and linked_account.history_updated_at:
-                if datetime.utcnow() - linked_account.history_updated_at < timedelta(days=3):
-                    return jsonify(_scrub_active_semester_from_cache(cached_data))
+            cached_data = linked_account.get_history()
+            if cached_data:
+                cached_history_raw = cached_data.get('history_raw')
+                if not force_update and linked_account.history_updated_at:
+                    now_dt = datetime.now(timezone.utc)
+                    updated_at = linked_account.history_updated_at
+                    if updated_at.tzinfo is None:
+                        updated_at = updated_at.replace(tzinfo=timezone.utc)
+                    if now_dt - updated_at < timedelta(days=3):
+                        return jsonify(_scrub_active_semester_from_cache(cached_data))
         except Exception as e:
             logger.error(f'Cache decryption failed: {e}')
             pass
@@ -734,11 +770,7 @@ async def academic_profile():
             
         if linked_account:
             try:
-                cipher = get_cipher_suite()
-                json_str = json.dumps(final_data)
-                encrypted_data = cipher.encrypt(json_str.encode('utf-8')).decode('utf-8')
-                linked_account.history_json = encrypted_data
-                linked_account.history_updated_at = datetime.utcnow()
+                linked_account.set_history(final_data)
                 await g.db_session.commit()
             except Exception as e:
                 logger.error(f'Cache encryption failed: {e}')
@@ -753,7 +785,7 @@ async def academic_profile():
         logger.warning(f'Profile error - questionnaire: {e}')
         return (jsonify({'error': QUESTIONNAIRE_MESSAGE, 'is_questionnaire': True}), 403)
     except SigaaSessionExpired:
-        _clear_sigaa_session()
+        await _clear_sigaa_session()
         return (jsonify({'error': 'Session expired', 'session_expired': True}), 401)
     except Exception as e:
         logger.error(f'Profile error: {e}')
@@ -813,7 +845,7 @@ async def update_course(course_id):
         logger.warning(f'Single update error - questionnaire: {e}')
         return Response(json.dumps({'error': QUESTIONNAIRE_MESSAGE, 'is_questionnaire': True}), status=403, mimetype='application/json')
     except SigaaSessionExpired:
-        _clear_sigaa_session()
+        await _clear_sigaa_session()
         return Response(json.dumps({'error': 'Session expired', 'session_expired': True}), status=401, mimetype='application/json')
     except Exception as e:
         logger.error(f'Single update error: {e}')
@@ -840,29 +872,12 @@ async def stream_grades():
     if active_account_id and linked_account is None:
         logger.warning('active_account_id existe na sessão mas não no banco.')
     cached_profile = None
-    if linked_account and linked_account.history_json and (not has_profile):
+    if linked_account and (not has_profile):
         try:
-            cipher = get_cipher_suite()
-            decrypted = cipher.decrypt(linked_account.history_json.encode('utf-8')).decode('utf-8')
-            cached_profile = json.loads(decrypted)
+            cached_profile = linked_account.get_history()
         except Exception as e:
             logger.warning(f'Failed to load cached history: {e}')
-    credentials = None
-    if linked_account:
-        try:
-            password = linked_account.get_password()
-            if password:
-                credentials = {'username': linked_account.username, 'password': password}
-        except Exception as e:
-            logger.warning(f'Falha ao ler credenciais da conta vinculada: {e}')
-    if credentials is None:
-        encrypted = session.get('sigaa_temp_password')
-        if encrypted and session.get('username'):
-            try:
-                cipher = get_cipher_suite()
-                credentials = {'username': session['username'], 'password': cipher.decrypt(encrypted.encode('utf-8')).decode('utf-8')}
-            except Exception as e:
-                logger.warning(f'Falha ao decifrar a senha temporária da sessão: {e}')
+    credentials = await _load_credentials()
     gateway = SigaaGateway.from_state(session.get('sigaa_state'), credentials)
     if gateway is None:
         return Response(json.dumps({'error': 'Unauthorized', 'session_expired': True}) + '\n', status=401, mimetype='application/x-ndjson')
@@ -907,7 +922,7 @@ async def stream_grades():
                 expected = int(expected_count or 0) - len(skip_ids)
             except (TypeError, ValueError):
                 expected = 0
-            n_pre = min(10, expected) - 1 if expected > 1 else 0
+            n_pre = min(3, expected) - 1 if expected > 1 else 0
             prewarmed.extend((asyncio.create_task(_login_worker_gateway()) for _ in range(n_pre)))
             if n_pre:
                 logger.info(f'SIGAA stream: pré-aquecendo {n_pre} workers em paralelo com a enumeração.')
@@ -1050,6 +1065,7 @@ async def logout():
     gateway = await _get_gateway()
     if gateway is not None:
         await gateway.logout()
+    await _clear_sigaa_session()
     session.clear()
     return redirect(url_for('main.login'))
 
@@ -1275,7 +1291,7 @@ async def api_matricula_status():
             levels = await _inject_medias_into_levels(levels, institution)
             return jsonify({'is_dev': False, 'levels': levels, 'view_state': result.get('view_state'), 'status': 'success'})
         except SigaaSessionExpired:
-            _clear_sigaa_session()
+            await _clear_sigaa_session()
             return (jsonify({'error': 'Session expired', 'session_expired': True}), 401)
         except SigaaQuestionnaire:
             return (jsonify({'error': QUESTIONNAIRE_MESSAGE, 'is_questionnaire': True}), 403)
@@ -1316,7 +1332,7 @@ async def api_matricula_submit():
             _save_gateway(gateway)
             return jsonify({'is_dev': False, 'html': res.get('html'), 'view_state': res.get('view_state'), 'status': 'success'})
         except SigaaSessionExpired:
-            _clear_sigaa_session()
+            await _clear_sigaa_session()
             return (jsonify({'error': 'Session expired', 'session_expired': True}), 401)
         except Exception as e:
             logger.error(f'Error submitting live matricula: {sanitize_for_log(e)}')
@@ -1353,7 +1369,7 @@ async def api_matricula_confirm():
                 return (jsonify({'status': 'error', 'message': msg}), 400)
             return jsonify({'status': 'success', 'message': 'Matrícula gravada com sucesso no SIGAA!'})
         except SigaaSessionExpired:
-            _clear_sigaa_session()
+            await _clear_sigaa_session()
             return (jsonify({'error': 'Session expired', 'session_expired': True}), 401)
         except Exception as e:
             logger.error(f'Error finalizing live matricula: {sanitize_for_log(e)}')
@@ -1377,16 +1393,10 @@ async def avaliacoes_pendentes():
         return (jsonify({'error': 'User not found'}), 404)
     skipped = user.skipped_review_semesters or ''
     skipped_list = [s.strip() for s in skipped.split(',') if s.strip()]
-    if not linked_account or not linked_account.history_json:
+    cached_profile = linked_account.get_history() if linked_account else None
+    if not cached_profile:
         return (jsonify({'pendentes': [], 'current_semester': None, 'skipped_semesters': skipped_list}), 200)
-    try:
-        cipher = get_cipher_suite()
-        decrypted = cipher.decrypt(linked_account.history_json.encode('utf-8')).decode('utf-8')
-        cached_profile = json.loads(decrypted)
-        history_raw = cached_profile.get('history_raw', {})
-    except Exception as e:
-        logger.error(f'Error parsing history for reviews: {sanitize_for_log(e)}')
-        return (jsonify({'pendentes': []}), 200)
+    history_raw = cached_profile.get('history_raw', {})
     pares = set()
     for sem, classes in history_raw.items():
         for cls in classes:
@@ -1460,7 +1470,7 @@ async def avaliacoes_submeter():
     if len(itens) > _MAX_REVIEWS_PER_REQUEST:
         return (jsonify({'error': 'Too many reviews in a single request'}), 400)
     institution = linked_account.institution
-    aluno_ref = linked_account.id
+    aluno_ref = linked_account.user_id or linked_account.id
     parsed = []
     for item in itens:
         if not isinstance(item, dict):
@@ -1708,21 +1718,9 @@ async def dev_force_history_all_bonds():
                             history_merged.setdefault(sem, []).extend(subjects)
                 except Exception as e:
                     logger.error(f"Erro ao buscar historico do bond: {e}")
-            cipher = get_cipher_suite()
-            
-            # Manter os outros dados do cache se existirem
-            cached_profile = {}
-            if linked_account.history_json:
-                try:
-                    decrypted = cipher.decrypt(linked_account.history_json.encode('utf-8')).decode('utf-8')
-                    cached_profile = json.loads(decrypted)
-                except:
-                    pass
-            
+            cached_profile = linked_account.get_history() or {}
             cached_profile['history_raw'] = history_merged
-            linked_account.history_json = cipher.encrypt(json.dumps(cached_profile).encode('utf-8')).decode('utf-8')
-            linked_account.history_updated_at = datetime.utcnow()
-            
+            linked_account.set_history(cached_profile)
             await g.db_session.commit()
             
             return jsonify({

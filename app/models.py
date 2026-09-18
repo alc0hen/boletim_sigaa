@@ -8,8 +8,9 @@ import os
 import base64
 import hmac
 import hashlib
+import json
 import logging
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 
 @lru_cache(maxsize=1)
@@ -72,6 +73,7 @@ class LinkedAccount(Base):
     portal_cache_json = Column(Text, nullable=True)
     portal_cache_updated_at = Column(DateTime, nullable=True)
     user = relationship('User', back_populates='linked_accounts')
+    __table_args__ = (UniqueConstraint('user_id', 'institution', 'username', name='uq_user_account'),)
 
     def set_password(self, password):
         cipher = get_cipher_suite()
@@ -86,6 +88,22 @@ class LinkedAccount(Base):
             return decrypted.decode('utf-8')
         except Exception:
             return None
+
+    def get_history(self):
+        if not self.history_json:
+            return None
+        cipher = get_cipher_suite()
+        try:
+            decrypted = cipher.decrypt(self.history_json.encode('utf-8')).decode('utf-8')
+            return json.loads(decrypted)
+        except Exception:
+            return None
+
+    def set_history(self, data):
+        cipher = get_cipher_suite()
+        dumped = json.dumps(data)
+        self.history_json = cipher.encrypt(dumped.encode('utf-8')).decode('utf-8')
+        self.history_updated_at = datetime.now(timezone.utc)
 
     def __repr__(self):
         return f'<LinkedAccount {self.institution}:{self.username}>'

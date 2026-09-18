@@ -47,7 +47,7 @@ async def startup_tasks():
     else:
         logger.info('WS_URL not set — Redis bridge disabled (using direct Redis connection)')
         
-    from test_redis import run_redis_test
+    from app.cache import run_redis_test
     asyncio.create_task(run_redis_test())
 
 async def main():
