@@ -30,8 +30,48 @@ def init_db(database_url: str, **engine_kwargs):
     db_session = async_sessionmaker(engine, expire_on_commit=False)
 
 async def create_tables():
+    def _migrate_encryption(sync_conn):
+        from sqlalchemy import inspect
+        from app.models import get_cipher_suite, hash_username
+        inspector = inspect(sync_conn)
+        tables = set(inspector.get_table_names())
+        is_pg = sync_conn.dialect.name == 'postgresql'
+        blob_type = 'BYTEA' if is_pg else 'BLOB'
+
+        if 'users' in tables:
+            cols = {c['name'] for c in inspector.get_columns('users')}
+            if 'encrypted_name' not in cols:
+                sync_conn.execute(text(f'ALTER TABLE users ADD COLUMN encrypted_name {blob_type}'))
+            if 'name' in cols:
+                rows = sync_conn.execute(text('SELECT id, name FROM users WHERE name IS NOT NULL AND encrypted_name IS NULL')).fetchall()
+                if rows:
+                    cipher = get_cipher_suite()
+                    for uid, plain_name in rows:
+                        enc = cipher.encrypt(str(plain_name).encode('utf-8'))
+                        sync_conn.execute(text('UPDATE users SET encrypted_name = :enc WHERE id = :uid'), {'enc': enc, 'uid': uid})
+
+        if 'linked_accounts' in tables:
+            cols = {c['name'] for c in inspector.get_columns('linked_accounts')}
+            if 'encrypted_username' not in cols:
+                sync_conn.execute(text(f'ALTER TABLE linked_accounts ADD COLUMN encrypted_username {blob_type}'))
+            if 'username_hash' not in cols:
+                sync_conn.execute(text('ALTER TABLE linked_accounts ADD COLUMN username_hash VARCHAR(64)'))
+                sync_conn.execute(text('CREATE INDEX IF NOT EXISTS ix_linked_accounts_username_hash ON linked_accounts (username_hash)'))
+            if 'username' in cols:
+                rows = sync_conn.execute(text('SELECT id, username FROM linked_accounts WHERE username IS NOT NULL AND (encrypted_username IS NULL OR username_hash IS NULL)')).fetchall()
+                if rows:
+                    cipher = get_cipher_suite()
+                    for acc_id, plain_user in rows:
+                        enc = cipher.encrypt(str(plain_user).encode('utf-8'))
+                        u_hash = hash_username(plain_user)
+                        sync_conn.execute(
+                            text('UPDATE linked_accounts SET encrypted_username = :enc, username_hash = :uh WHERE id = :aid'),
+                            {'enc': enc, 'uh': u_hash, 'aid': acc_id}
+                        )
+
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_migrate_encryption)
         for legacy_table in ('course_reviews', 'professor_reviews'):
             await conn.execute(text(f'DROP TABLE IF EXISTS {legacy_table}'))
     from app.models import MediaExigencia, Avaliacao

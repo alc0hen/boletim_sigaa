@@ -37,10 +37,13 @@ O Boletim App é uma aplicação Flask que atua como interface para o sistema ac
 
 ## Segurança e Pontos Sensíveis
 
-1.  **Credenciais**: As senhas do SIGAA são armazenadas de forma criptografada no banco de dados (`LinkedAccount`) para permitir a atualização automática em segundo plano. O `LinkedAccount.get_password()` descriptografa quando necessário.
-2.  **SSRF Protection**: O módulo `sigaa_api` implementa proteções contra Server-Side Request Forgery ao validar URLs de redirecionamento.
-3.  **Sessão**: A sessão do Flask armazena cookies do SIGAA (`sigaa_cookies`) para manter a conexão ativa durante a navegação.
-4.  **Cache**: Dados históricos são cacheados criptografados no banco para evitar requisições desnecessárias ao SIGAA.
+1.  **Proteção e Criptografia LGPD**: 
+    - As senhas do SIGAA são criptografadas simetricamente no banco de dados (`LinkedAccount.encrypted_password`).
+    - O identificador de usuário do SIGAA (`LinkedAccount.encrypted_username`) e o nome do usuário (`User.encrypted_name`) são criptografados em repouso com Fernet.
+    - Para consultas exatas no banco sem expor dados pessoais, utiliza-se um **Blind Index** determinístico com HMAC-SHA256 (`username_hash`), permitindo indexação e buscas eficientes com zero exposição de texto plano.
+2.  **SSRF Protection**: O módulo `sigaa_api` implementa proteções contra Server-Side Request Forgery ao validar URLs de redirecionamento e listas de instituições permitidas.
+3.  **Sessão e Senhas Temporárias**: Credenciais temporárias durante fluxos de login com OAuth não são salvas em cookies de clientes; utilizam chaves com TTL estrito no Redis (`sigaa_pwd_ref`).
+4.  **Cache**: Dados históricos são cacheados de forma criptografada no banco para evitar requisições desnecessárias ao SIGAA.
 
 ## Variáveis de Ambiente
 

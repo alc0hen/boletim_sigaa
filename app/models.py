@@ -36,18 +36,62 @@ def get_cipher_suite():
     derived_key = base64.urlsafe_b64encode(kdf.derive(key))
     return Fernet(derived_key)
 
+@lru_cache(maxsize=1)
+def get_blind_index_key() -> bytes:
+    key = os.environ.get('ENCRYPTION_KEY')
+    if not key:
+        from .security import is_production
+        if is_production():
+            raise ValueError('ENCRYPTION_KEY environment variable is required in production!')
+        key = base64.urlsafe_b64encode(b'0' * 32)
+    if isinstance(key, str):
+        key = key.encode('utf-8')
+    salt = b'sigaa-blind-index-salt-v1'
+    kdf = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=480000)
+    return kdf.derive(key)
+
+def hash_username(username: str) -> str:
+    if not username:
+        return ""
+    normalized = str(username).strip().lower().encode('utf-8')
+    return hmac.new(get_blind_index_key(), normalized, hashlib.sha256).hexdigest()
+
 class User(Base):
     __tablename__ = 'users'
     id = Column(Integer, primary_key=True)
     google_id = Column(String(255), unique=True, nullable=False)
     email = Column(String(255), unique=True, nullable=False)
-    name = Column(String(255), nullable=True)
+    encrypted_name = Column(LargeBinary, nullable=True)
     profile_pic = Column(String(1024), nullable=True)
     is_admin = Column(Boolean, default=False)
     has_completed_onboarding = Column(Boolean, default=False, nullable=False, server_default='0')
     skipped_review_semesters = Column(String(512), nullable=True)
     linked_accounts = relationship('LinkedAccount', back_populates='user', lazy='selectin', cascade='all, delete-orphan')
     claimed_achievements = relationship('ClaimedAchievement', back_populates='user', lazy='selectin', cascade='all, delete-orphan')
+
+    def __init__(self, **kwargs):
+        name = kwargs.pop('name', None)
+        super().__init__(**kwargs)
+        if name is not None:
+            self.name = name
+
+    @property
+    def name(self):
+        if self.encrypted_name:
+            cipher = get_cipher_suite()
+            try:
+                return cipher.decrypt(bytes(self.encrypted_name)).decode('utf-8')
+            except Exception:
+                return None
+        return None
+
+    @name.setter
+    def name(self, val):
+        if val is not None:
+            cipher = get_cipher_suite()
+            self.encrypted_name = cipher.encrypt(str(val).strip().encode('utf-8'))
+        else:
+            self.encrypted_name = None
 
     def __repr__(self):
         return f'<User {self.email}>'
@@ -66,14 +110,41 @@ class LinkedAccount(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     institution = Column(String(50), nullable=False)
-    username = Column(String(255), nullable=False)
+    encrypted_username = Column(LargeBinary, nullable=False)
+    username_hash = Column(String(64), nullable=False, index=True)
     encrypted_password = Column(LargeBinary, nullable=False)
     history_json = Column(Text, nullable=True)
     history_updated_at = Column(DateTime, nullable=True)
     portal_cache_json = Column(Text, nullable=True)
     portal_cache_updated_at = Column(DateTime, nullable=True)
     user = relationship('User', back_populates='linked_accounts')
-    __table_args__ = (UniqueConstraint('user_id', 'institution', 'username', name='uq_user_account'),)
+    __table_args__ = (UniqueConstraint('user_id', 'institution', 'username_hash', name='uq_user_account'),)
+
+    def __init__(self, **kwargs):
+        username = kwargs.pop('username', None)
+        super().__init__(**kwargs)
+        if username is not None:
+            self.username = username
+
+    @property
+    def username(self):
+        if self.encrypted_username:
+            cipher = get_cipher_suite()
+            try:
+                return cipher.decrypt(bytes(self.encrypted_username)).decode('utf-8')
+            except Exception:
+                return ''
+        return ''
+
+    @username.setter
+    def username(self, val):
+        if val is not None:
+            cipher = get_cipher_suite()
+            self.encrypted_username = cipher.encrypt(str(val).strip().encode('utf-8'))
+            self.username_hash = hash_username(val)
+        else:
+            self.encrypted_username = None
+            self.username_hash = None
 
     def set_password(self, password):
         cipher = get_cipher_suite()
@@ -84,7 +155,7 @@ class LinkedAccount(Base):
     def get_password(self):
         cipher = get_cipher_suite()
         try:
-            decrypted = cipher.decrypt(self.encrypted_password)
+            decrypted = cipher.decrypt(bytes(self.encrypted_password))
             return decrypted.decode('utf-8')
         except Exception:
             return None

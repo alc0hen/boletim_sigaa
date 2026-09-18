@@ -7,7 +7,7 @@ from .extensions import db_session, google_oauth, generate_csrf_token
 from .security import RateLimiter, is_dev_emulation, is_production, sanitize_for_log
 from sqlalchemy import select, func, distinct
 from sqlalchemy.exc import IntegrityError
-from .models import User, LinkedAccount, Disciplina, Professor, Avaliacao, VotoControle, Config, compute_vote_hash, get_cipher_suite
+from .models import User, LinkedAccount, Disciplina, Professor, Avaliacao, VotoControle, Config, compute_vote_hash, get_cipher_suite, hash_username
 import asyncio
 import hmac
 import secrets
@@ -333,7 +333,7 @@ async def login():
             try:
                 import uuid
                 async with db_session() as s:
-                    query = select(LinkedAccount).filter_by(username=username, institution=institution_str)
+                    query = select(LinkedAccount).filter_by(username_hash=hash_username(username), institution=institution_str)
                     result = await s.execute(query)
                     linked_account = result.scalars().first()
                     if linked_account:
@@ -446,7 +446,7 @@ async def authorize_google():
         temp_user = session.get('username')
         temp_inst = session.get('sigaa_inst')
         if temp_pass and temp_user and temp_inst:
-            result2 = await s.execute(select(LinkedAccount).filter_by(user_id=user.id, institution=temp_inst, username=temp_user))
+            result2 = await s.execute(select(LinkedAccount).filter_by(user_id=user.id, institution=temp_inst, username_hash=hash_username(temp_user)))
             existing = result2.scalars().first()
             if not existing:
                 try:
@@ -456,7 +456,7 @@ async def authorize_google():
                     await s.commit()
                     await s.refresh(new_account)
                     session['active_account_id'] = new_account.id
-                    logger.info(f'Auto-linked SIGAA account {temp_user} ({temp_inst}) to Google user {user.email}')
+                    logger.info(f'Auto-linked SIGAA account ({temp_inst}) to Google user')
                 except Exception as e:
                     logger.error(f'Error auto-linking account: {sanitize_for_log(e)}')
                     await s.rollback()
@@ -504,12 +504,24 @@ async def link_account():
     try:
         gateway = await SigaaGateway.login(url, institution_str, username, password, credentials={'username': username, 'password': password})
         async with db_session() as s:
-            new_account = LinkedAccount(user_id=session['user_id'], institution=institution_str, username=username)
-            new_account.set_password(password)
-            s.add(new_account)
-            await s.commit()
-            await s.refresh(new_account)
-            session['active_account_id'] = new_account.id
+            existing = (await s.execute(
+                select(LinkedAccount).filter_by(
+                    user_id=session['user_id'],
+                    institution=institution_str,
+                    username_hash=hash_username(username)
+                )
+            )).scalars().first()
+            if existing:
+                existing.set_password(password)
+                await s.commit()
+                session['active_account_id'] = existing.id
+            else:
+                new_account = LinkedAccount(user_id=session['user_id'], institution=institution_str, username=username)
+                new_account.set_password(password)
+                s.add(new_account)
+                await s.commit()
+                await s.refresh(new_account)
+                session['active_account_id'] = new_account.id
         _save_gateway(gateway)
         session['username'] = username
         return redirect(url_for('main.dashboard'))
