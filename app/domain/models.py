@@ -36,6 +36,7 @@ class CourseResult:
     details: Dict[str, Any] = field(default_factory=dict)
     message: str = ''
     is_critical: bool = False
+    reav_needed: Optional[float] = None
 
     def to_dict(self):
-        return {'status': self.status.value, 'average': self.average, 'needed': self.needed, 'details': self.details, 'message': self.message, 'is_critical': self.is_critical}
+        return {'status': self.status.value, 'average': self.average, 'needed': self.needed, 'details': self.details, 'message': self.message, 'is_critical': self.is_critical, 'reav_needed': self.reav_needed}

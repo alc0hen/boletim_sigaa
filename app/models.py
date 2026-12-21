@@ -101,7 +101,7 @@ class ClaimedAchievement(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     achievement_id = Column(String(50), nullable=False)
-    claimed_at = Column(DateTime, default=datetime.utcnow)
+    claimed_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     user = relationship('User', back_populates='claimed_achievements')
     __table_args__ = (UniqueConstraint('user_id', 'achievement_id', name='uq_user_achievement'),)
 
@@ -217,7 +217,7 @@ class Avaliacao(Base):
     disciplina_id = Column(Integer, ForeignKey('disciplinas.id'), nullable=False)
     professor_id = Column(Integer, ForeignKey('professores.id'), nullable=False)
     nota_exigencia = Column(Integer, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     __table_args__ = (Index('ix_avaliacao_oferta', 'disciplina_id', 'professor_id'),)
 
 class VotoControle(Base):

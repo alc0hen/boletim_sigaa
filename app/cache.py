@@ -5,11 +5,54 @@ from typing import Any, Optional
 import redis.asyncio as aioredis
 logger = logging.getLogger(__name__)
 REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
-client: aioredis.Redis = aioredis.from_url(REDIS_URL, decode_responses=True, max_connections=30, socket_timeout=3, socket_connect_timeout=1, socket_keepalive=True, health_check_interval=30, retry_on_timeout=True)
+def _make_redis_client() -> aioredis.Redis:
+    return aioredis.from_url(
+        REDIS_URL,
+        decode_responses=True,
+        max_connections=30,
+        socket_timeout=3,
+        socket_connect_timeout=1,
+        socket_keepalive=True,
+        health_check_interval=30,
+        retry_on_timeout=True,
+    )
+
+
+_default_client: aioredis.Redis = _make_redis_client()
+client: aioredis.Redis = _default_client
+
+
+async def run_redis(op):
+    """Execute an async Redis operation, recreating the default pool if its loop closed."""
+    global client, _default_client
+    try:
+        return await op(client)
+    except (RuntimeError, AttributeError):
+        if client is not _default_client:
+            raise
+        old = _default_client
+        _default_client = _make_redis_client()
+        client = _default_client
+        try:
+            await old.aclose()
+        except Exception:
+            pass
+        return await op(client)
 _DEFAULT_TTLS: dict[str, int] = {'profile': 600, 'history': 600, 'historico': 30, 'notas': 30}
 _FALLBACK_TTL = 30
 import time
 _local_cache: dict[str, tuple[Any, float]] = {}
+_MAX_LOCAL_CACHE = 2000
+
+def _prune_local_cache():
+    now = time.time()
+    expired = [k for k, v in _local_cache.items() if now >= v[1]]
+    for k in expired:
+        del _local_cache[k]
+    if len(_local_cache) > _MAX_LOCAL_CACHE:
+        sorted_keys = sorted(_local_cache.keys(), key=lambda k: _local_cache[k][1])
+        for k in sorted_keys[:len(_local_cache) - _MAX_LOCAL_CACHE]:
+            del _local_cache[k]
 
 def _make_key(namespace: str, identifier: str) -> str:
     return f'{namespace}:{identifier}'
@@ -22,7 +65,7 @@ def _resolve_ttl(namespace: str, ttl: Optional[int]=None) -> int:
 async def get(namespace: str, identifier: str) -> Optional[Any]:
     key = _make_key(namespace, identifier)
     try:
-        raw = await client.get(key)
+        raw = await run_redis(lambda c: c.get(key))
     except Exception as exc:
         logger.warning('Redis GET failed for %s: %s', key, exc)
         if namespace != _TEMP_PWD_NS and key in _local_cache:
@@ -43,16 +86,17 @@ async def set(namespace: str, identifier: str, value: Any, ttl: Optional[int]=No
     key = _make_key(namespace, identifier)
     resolved_ttl = _resolve_ttl(namespace, ttl)
     try:
-        await client.set(key, json.dumps(value), ex=resolved_ttl)
+        await run_redis(lambda c: c.set(key, json.dumps(value), ex=resolved_ttl))
     except Exception as exc:
         logger.warning('Redis SET failed for %s: %s', key, exc)
         if namespace != _TEMP_PWD_NS:
+            _prune_local_cache()
             _local_cache[key] = (value, time.time() + resolved_ttl)
 
 async def delete(namespace: str, identifier: str) -> None:
     key = _make_key(namespace, identifier)
     try:
-        await client.delete(key)
+        await run_redis(lambda c: c.delete(key))
     except Exception as exc:
         logger.warning('Redis DEL failed for %s: %s', key, exc)
     _local_cache.pop(key, None)

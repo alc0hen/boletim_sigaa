@@ -7,11 +7,31 @@ from functools import wraps
 
 class Base(DeclarativeBase):
     pass
+class _SessionFactoryProxy:
+    """Delegate calls to the current async_sessionmaker so early imports stay valid."""
+
+    def __init__(self):
+        self._factory: async_sessionmaker[AsyncSession] | None = None
+
+    def configure(self, factory: async_sessionmaker[AsyncSession]) -> None:
+        self._factory = factory
+
+    def __call__(self, *args, **kwargs) -> AsyncSession:
+        if self._factory is None:
+            raise RuntimeError('Database has not been initialized via init_db().')
+        return self._factory(*args, **kwargs)
+
+    def __getattr__(self, name: str):
+        if self._factory is None:
+            raise AttributeError(name)
+        return getattr(self._factory, name)
+
+
 engine = None
-db_session: async_sessionmaker[AsyncSession] | None = None
+db_session = _SessionFactoryProxy()
 
 def init_db(database_url: str, **engine_kwargs):
-    global engine, db_session
+    global engine
     if database_url.startswith('postgresql://'):
         database_url = database_url.replace('postgresql://', 'postgresql+asyncpg://', 1)
     elif database_url.startswith('postgres://'):
@@ -27,7 +47,7 @@ def init_db(database_url: str, **engine_kwargs):
             cursor.execute('PRAGMA busy_timeout=5000')
             cursor.execute('PRAGMA synchronous=NORMAL')
             cursor.close()
-    db_session = async_sessionmaker(engine, expire_on_commit=False)
+    db_session.configure(async_sessionmaker(engine, expire_on_commit=False))
 
 async def create_tables():
     def _migrate_encryption(sync_conn):
@@ -94,17 +114,6 @@ def generate_csrf_token():
         session['_csrf_token'] = secrets.token_hex(32)
     return session['_csrf_token']
 
-def csrf_protect(f):
-
-    @wraps(f)
-    async def decorated_function(*args, **kwargs):
-        if request.method in ('POST', 'PUT', 'DELETE'):
-            form = await request.form
-            token = form.get('csrf_token') or request.headers.get('X-CSRFToken')
-            if not token or token != session.get('_csrf_token'):
-                abort(403)
-        return await f(*args, **kwargs)
-    return decorated_function
 
 class GoogleOAuth:
     AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth'

@@ -24,3 +24,11 @@ scripts
 tests
 app/sigaa_api/paginas_sigaa
 migrations
+
+# raspagem de matrizes curriculares (HTML pode conter nome/matricula da conta usada)
+scraper_html/
+scraper_debug/
+matrizes_curriculares.json.parcial
+matrizes_curriculares.json.tmp
+matrizes_erros.json
+componentes_erros.json

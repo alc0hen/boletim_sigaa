@@ -8,7 +8,30 @@ let data = [];
     let supportCardShown = false;
     let isSupporter = false;
     let profileData = null;
+    const PROGRAM_KEY = `sigaa_program_${window.APP_CONFIG.currentUser}`;
+    let userProgram = (() => { try { return localStorage.getItem(PROGRAM_KEY) || ''; } catch (e) { return ''; } })();
     const seenIds = new Set();
+
+    // Disciplinas que o usuario tirou dos calculos (media, faltas, graficos, trofeus).
+    // Ficam so no navegador; a disciplina continua aparecendo na lista, esmaecida.
+    const EXCLUDED_KEY = 'sigaa_excluded_courses';
+    const excludedCourses = (() => {
+      try { return new Set(JSON.parse(localStorage.getItem(EXCLUDED_KEY) || '[]').map(String)); }
+      catch (e) { return new Set(); }
+    })();
+    function isExcluded(item) { return !!item && excludedCourses.has(String(item.id)); }
+    function includedData(list) { return (list || data).filter(d => !isExcluded(d)); }
+    function toggleExcluded(id) {
+      const key = String(id);
+      if (excludedCourses.has(key)) excludedCourses.delete(key); else excludedCourses.add(key);
+      try { localStorage.setItem(EXCLUDED_KEY, JSON.stringify([...excludedCourses])); } catch (e) { }
+      mRenderGroupedList();
+      updateHeader();
+      const active = id => { const el = document.getElementById(id); return el && el.classList.contains('active'); };
+      if (active('view-frequency')) renderFrequency();
+      if (active('view-stats')) { renderChart(); renderAcademicProfileData(); }
+      if (active('view-achievements')) renderAchievements();
+    }
     const CURRENT_USER = window.APP_CONFIG.currentUser;
     const CACHE_KEY = `grades_${CURRENT_USER}`;
 
@@ -197,6 +220,7 @@ let data = [];
       if (viewId === 'stats') { renderChart(); loadAcademicProfile(); }
       if (viewId === 'frequency') renderFrequency();
       if (viewId === 'achievements') renderAchievements();
+      if (viewId === 'grade') renderGrade();
       if (viewId === 'matricula') loadMatricula();
     }
 
@@ -212,6 +236,7 @@ let data = [];
       if (viewId === 'stats') { renderChart(); loadAcademicProfile(); }
       if (viewId === 'frequency') renderFrequency();
       if (viewId === 'achievements') renderAchievements();
+      if (viewId === 'grade') renderGrade();
       if (viewId === 'matricula') loadMatricula();
       // scroll topo
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -968,6 +993,11 @@ let data = [];
       if (msg.type === 'user_info') {
         isSupporter = msg.is_supporter;
         supportCardShown = !isSupporter;
+        if (msg.program && msg.program !== userProgram) {
+          userProgram = msg.program;
+          try { localStorage.setItem(PROGRAM_KEY, userProgram); } catch (e) { /* sem storage */ }
+          _gradeSlice = null;
+        }
       } else if (msg.type === 'course_loading') {
         const idx = liveData.findIndex(d => String(d.id) === String(msg.id));
         if (idx !== -1) {
@@ -1084,7 +1114,7 @@ let data = [];
     }
 
     function _doUpdateHeader() {
-      const valid = data.filter(d => !d.isLoading && d.status);
+      const valid = data.filter(d => !d.isLoading && d.status && !isExcluded(d));
       const pending = valid.filter(s => s.status.needed > 0).length;
       const critical = valid.filter(s => s.status.is_critical).length;
       const passed = valid.filter(s => s.status.status === 'Aprovado').length;
@@ -1192,9 +1222,14 @@ let data = [];
       if (document.getElementById('view-achievements') && document.getElementById('view-achievements').classList.contains('active')) {
           renderAchievements();
       }
+      if (document.getElementById('view-grade') && document.getElementById('view-grade').classList.contains('active')) {
+          renderGrade();
+      }
     }
 
+    const _animatedCards = new Set();
     function buildMGroup(items) {
+      let _enterIdx = 0;
       const grp = document.createElement('div');
       grp.className = 'm-group';
       const list = document.createElement('div');
@@ -1202,7 +1237,13 @@ let data = [];
       items.forEach(item => {
         const el = document.createElement('div');
         el.className = 'm-item';
+        if (!_animatedCards.has(String(item.id))) {
+          _animatedCards.add(String(item.id));
+          el.classList.add('enter');
+          el.style.setProperty('--i', Math.min(_enterIdx++, 12));
+        }
         if (item.isRefreshing) el.classList.add('refreshing');
+        if (isExcluded(item)) el.classList.add('excluded');
         if (!item.isLoading) el.onclick = () => openModal(item.id);
         if (item.isLoading) {
           el.classList.add('skeleton-item');
@@ -1235,11 +1276,15 @@ let data = [];
               if (badgeClass === 'bd-ok') { txt = 'var(--success)'; }
               else if (badgeClass === 'bd-danger') { txt = 'var(--danger)'; }
               else if (badgeClass === 'bd-warn') { txt = 'var(--warning)'; }
-              detailBadges += `<span class="m-badge" style="background:${bg};color:${txt};border:1px solid rgba(255,255,255,0.05);">${k.toUpperCase()}: ${st.details[k].toFixed(1)}</span>`;
+              detailBadges += `<span class="m-badge" style="background:${bg};color:${txt};border:1px solid rgba(255,255,255,0.05);"><span class="m-badge-k">${k.toUpperCase()}</span><span class="m-badge-v">${st.details[k].toFixed(1)}</span></span>`;
             });
           }
+          if (typeof st.reav_needed === 'number') {
+            detailBadges += `<span class="m-badge m-badge-reav" title="Tirando pelo menos ${st.reav_needed.toFixed(1)} na REAV você evita a Final"><span class="m-badge-k">REAV ≥</span><span class="m-badge-v">${st.reav_needed.toFixed(1)}</span></span>`;
+          }
           let neededInfo = st.is_critical ? `<div class="m-item-needed" style="color:var(--danger)">Reprovado</div>` : (st.needed > 0 ? `<div class="m-item-needed" style="color:var(--warning)">Falta ${st.needed.toFixed(1)}</div>` : '');
-          el.innerHTML = `<div class="m-item-bar" style="background:${barColor}"></div><div class="m-item-body"><div class="m-item-name">${item.isNew ? '<span class="tag-new">NOVO</span> ' : ''}${escapeHtml(item.name)}</div><div class="m-item-sub">${escapeHtml(subInfo)}</div><div class="m-item-badges">${detailBadges}</div></div><div class="m-item-right"><div class="m-item-score" style="color:${scoreColor}">${scoreVal}</div><div class="m-item-score-lbl">Média</div>${neededInfo}</div>`;
+          el.innerHTML = `<div class="m-item-bar" style="background:${barColor}"></div><div class="m-item-body"><div class="m-item-name">${item.isNew ? '<span class="tag-new">NOVO</span> ' : ''}${escapeHtml(item.name)}${isExcluded(item) ? ' <span class="tag-excluded">FORA DOS CÁLCULOS</span>' : ''}</div><div class="m-item-sub">${escapeHtml(subInfo)}</div><div class="m-item-badges">${detailBadges}</div></div><div class="m-item-right"><div class="m-item-score" style="color:${scoreColor}">${scoreVal}</div><div class="m-item-score-lbl">Média</div>${neededInfo}</div><button type="button" class="m-item-excl" title="${isExcluded(item) ? 'Incluir nos cálculos' : 'Excluir dos cálculos'}" aria-label="${isExcluded(item) ? 'Incluir nos cálculos' : 'Excluir dos cálculos'}">${isExcluded(item) ? '&#8635;' : '&times;'}</button>`;
+          el.querySelector('.m-item-excl').onclick = (ev) => { ev.stopPropagation(); toggleExcluded(item.id); };
         }
         list.appendChild(el);
       });
@@ -1304,6 +1349,22 @@ let data = [];
 
 
 
+    // Converte horas-aula em dias de aula (encontros). Mantem 1 casa decimal
+    // quando a divisao nao e exata (falta parcial em um dia).
+    const _freqOpen = new Map();
+    const _freqSeen = new Set();
+    function freqDays(hours, perSession) {
+      const ps = perSession > 0 ? perSession : 1;
+      const d = (hours || 0) / ps;
+      return Number.isInteger(d) ? d : Math.round(d * 10) / 10;
+    }
+    // Quantos dias inteiros de falta ainda cabem no limite da disciplina.
+    function freqDaysRemaining(totalFaltas, maxFaltas, perSession) {
+      const ps = perSession > 0 ? perSession : 1;
+      return Math.max(0, Math.floor(((maxFaltas || 0) - (totalFaltas || 0)) / ps));
+    }
+    function dayLabel(n) { return n === 1 ? 'dia' : 'dias'; }
+
     function formatFreqMetric(value, perSession, showFraction = false) {
       if (!perSession || perSession <= 1) {
         return `${value}`;
@@ -1350,7 +1411,7 @@ let data = [];
         return;
       }
 
-      const items = data.filter(d => !d.isLoading);
+      const items = data.filter(d => !d.isLoading && !isExcluded(d));
       const itemsWithFreq = items.map(d => {
         if (!d.frequency || d.frequency.nao_lancada) {
           const max_faltas = (d.frequency && d.frequency.max_faltas) || 18;
@@ -1360,7 +1421,7 @@ let data = [];
         return d;
       });
       
-      let overallAvg = 0, sumTotalFaltas = 0, sumMaxFaltas = 0, sumTotalAulas = 0;
+      let overallAvg = 0, sumTotalFaltas = 0, sumMaxFaltas = 0, sumTotalAulas = 0, sumDaysRemaining = 0;
       let critCount = 0;
       let totalDiscs = itemsWithFreq.length;
       
@@ -1369,7 +1430,8 @@ let data = [];
         sumTotalFaltas = itemsWithFreq.reduce((s, d) => s + (d.frequency.total_faltas || 0), 0);
         sumMaxFaltas = itemsWithFreq.reduce((s, d) => s + (d.frequency.max_faltas || 18), 0);
         sumTotalAulas = itemsWithFreq.reduce((s, d) => s + (d.frequency.aulas_total || ((d.frequency.max_faltas || 18) * 4)), 0);
-        critCount = itemsWithFreq.filter(d => ((d.frequency.max_faltas || 18) - (d.frequency.total_faltas || 0)) <= 1).length;
+        sumDaysRemaining = itemsWithFreq.reduce((s, d) => s + freqDaysRemaining(d.frequency.total_faltas, d.frequency.max_faltas || 18, d.frequency.aulas_per_session || 4), 0);
+        critCount = itemsWithFreq.filter(d => freqDaysRemaining(d.frequency.total_faltas, d.frequency.max_faltas || 18, d.frequency.aulas_per_session || 4) <= 0).length;
       }
       
       const presencaPercent = sumTotalAulas > 0 ? Math.max(0, 100 - (sumTotalFaltas / sumTotalAulas * 100)).toFixed(1) : 100;
@@ -1379,17 +1441,17 @@ let data = [];
       statGrid.innerHTML = `
         <div class="stat-box"><div class="stat-val" style="color:#fff">${totalDiscs}</div><div class="stat-lbl">Matérias</div></div>
         <div class="stat-box"><div class="stat-val" style="color:var(--danger)">${critCount}</div><div class="stat-lbl">Críticas</div></div>
-        <div class="stat-box"><div class="stat-val" style="color:var(--safe)">${Math.max(0, sumMaxFaltas - sumTotalFaltas)}</div><div class="stat-lbl">Restantes Totais</div></div>
+        <div class="stat-box"><div class="stat-val" style="color:var(--safe)">${sumDaysRemaining}</div><div class="stat-lbl">Dias de falta restantes</div></div>
         <div class="stat-box"><div class="stat-val" style="color:#00ffff">${presencaPercent}%</div><div class="stat-lbl">Presença Geral</div></div>
       `;
       container.appendChild(statGrid);
 
       if (critCount > 0) {
-        const critDiscs = itemsWithFreq.filter(d => (d.frequency.max_faltas - d.frequency.total_faltas) <= 1);
+        const critDiscs = itemsWithFreq.filter(d => freqDaysRemaining(d.frequency.total_faltas, d.frequency.max_faltas || 18, d.frequency.aulas_per_session || 4) <= 0);
         const critNames = critDiscs.map(d => `<b>${escapeHtml(d.name.substring(0,25))}</b>`).join(', ');
         const banner = document.createElement('div');
         banner.className = 'freq-banner';
-        banner.innerHTML = `⚠️ <span>${critNames} com faltas no limite!</span>`;
+        banner.innerHTML = `⚠️ <span>${critNames} sem dias de falta sobrando!</span>`;
         container.appendChild(banner);
       }
       
@@ -1404,8 +1466,8 @@ let data = [];
 
       const sortedItems = [...items].sort((a, b) => {
         const getRem = (item) => {
-          if (!item.frequency || item.frequency.nao_lancada) return 18;
-          return item.frequency.max_faltas - item.frequency.total_faltas;
+          if (!item.frequency || item.frequency.nao_lancada) return Infinity;
+          return freqDaysRemaining(item.frequency.total_faltas, item.frequency.max_faltas || 18, item.frequency.aulas_per_session || 4);
         };
         return getRem(a) - getRem(b);
       });
@@ -1418,12 +1480,11 @@ let data = [];
         const presencas = (item.frequency && item.frequency.presencas) || 0;
         const aulas_per_session = (item.frequency && item.frequency.aulas_per_session) || 4;
         
-        const daysTotalFaltas = Math.floor(total_faltas / aulas_per_session);
-        const daysMaxFaltas = Math.floor(max_faltas / aulas_per_session);
-        const daysPresencas = Math.floor(presencas / aulas_per_session);
-        const daysRemaining = Math.max(0, daysMaxFaltas - daysTotalFaltas);
+        const daysTotalFaltas = freqDays(total_faltas, aulas_per_session);
+        const daysMaxFaltas = freqDays(max_faltas, aulas_per_session);
+        const daysPresencas = freqDays(presencas, aulas_per_session);
+        const daysRemaining = freqDaysRemaining(total_faltas, max_faltas, aulas_per_session);
 
-        const remaining = Math.max(0, max_faltas - total_faltas);
         const aulas_total = (item.frequency && item.frequency.aulas_total) || (max_faltas * 4);
         const pct = Math.min(100, (total_faltas / (max_faltas || 1)) * 100);
         
@@ -1431,13 +1492,19 @@ let data = [];
         let strokeColor = '#34d399';
         let isCrit = false;
         
-        if (remaining <= 1 || pct >= 75) { badgeClass = 'freq-b-crit'; strokeColor = '#f43f5e'; isCrit = true; }
-        else if (remaining <= 3 || pct >= 50) { badgeClass = 'freq-b-warn'; strokeColor = '#fbbf24'; }
+        if (daysRemaining <= 0 || pct >= 75) { badgeClass = 'freq-b-crit'; strokeColor = '#f43f5e'; isCrit = true; }
+        else if (daysRemaining <= 1 || pct >= 50) { badgeClass = 'freq-b-warn'; strokeColor = '#fbbf24'; }
 
-        div.className = 'freq-item' + (isCrit ? ' crit open' : '');
+        const freqKey = String(item.id);
+        const isOpen = _freqOpen.has(freqKey) ? _freqOpen.get(freqKey) : isCrit;
+        const firstPaint = !_freqSeen.has(freqKey);
+        _freqSeen.add(freqKey);
+        div.className = 'freq-item' + (isCrit ? ' crit' : '') + (isOpen ? ' open' : '') + (firstPaint ? ' enter' : '');
+        if (firstPaint) div.style.setProperty('--i', Math.min(listContainer.children.length, 12));
         div.onclick = function(e) { 
           if(e.target.closest('.freq-date-chip')) return;
           this.classList.toggle('open'); 
+          _freqOpen.set(freqKey, this.classList.contains('open'));
         };
 
         const circumference = 100.5;
@@ -1460,34 +1527,38 @@ let data = [];
             <div class="freq-ring">
               <svg viewBox="0 0 40 40">
                 <circle class="bg" cx="20" cy="20" r="16"/>
-                <circle class="fg" cx="20" cy="20" r="16" stroke="${strokeColor}" stroke-dasharray="100.5" stroke-dashoffset="${offset}"/>
+                <circle class="fg" cx="20" cy="20" r="16" stroke="${strokeColor}" stroke-dasharray="100.5" stroke-dashoffset="${circumference}" data-offset="${offset}"/>
               </svg>
               <div class="freq-ring-label">${Math.round(pct)}%</div>
             </div>
             <div class="freq-item-info">
               <div class="freq-item-subject">${escapeHtml(item.name)}</div>
-              <div class="freq-item-meta">${total_faltas} de ${max_faltas} faltas permitidas</div>
+              <div class="freq-item-meta">${daysTotalFaltas} de ${daysMaxFaltas} ${dayLabel(daysMaxFaltas)} de falta permitidos</div>
             </div>
-            <div class="freq-item-badge ${badgeClass}">${daysRemaining} dia${daysRemaining !== 1 ? 's' : ''} restante${daysRemaining !== 1 ? 's' : ''}</div>
+            <div class="freq-item-badge ${badgeClass}">${daysRemaining} ${dayLabel(daysRemaining)} restante${daysRemaining !== 1 ? 's' : ''}</div>
             <div class="freq-chevron">▾</div>
           </div>
           <div class="freq-item-body">
             <div class="freq-item-body-inner">
-              <div class="freq-body-row"><span>Presenças</span><span>${daysPresencas} dias (${presencas} aulas)</span></div>
-              <div class="freq-body-row"><span>Limite da disciplina</span><span>${daysMaxFaltas} dias (${max_faltas} faltas)</span></div>
-              <div class="freq-body-row"><span>Faltas registradas</span><span>${daysTotalFaltas} dias (${total_faltas} faltas)</span></div>
+              <div class="freq-body-row"><span>Presenças</span><span>${daysPresencas} ${dayLabel(daysPresencas)} (${presencas} aulas)</span></div>
+              <div class="freq-body-row"><span>Limite da disciplina</span><span>${daysMaxFaltas} ${dayLabel(daysMaxFaltas)} (${max_faltas}h/aula)</span></div>
+              <div class="freq-body-row"><span>Faltas registradas</span><span>${daysTotalFaltas} ${dayLabel(daysTotalFaltas)} (${total_faltas}h/aula)</span></div>
               <div class="freq-dates-row" style="margin-top:8px;">${chipsHtml}</div>
             </div>
           </div>
         `;
         listContainer.appendChild(div);
       });
+      // anima o preenchimento dos aneis apos o primeiro frame pintado
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        listContainer.querySelectorAll('.freq-ring .fg').forEach(c => { c.style.strokeDashoffset = c.dataset.offset; });
+      }));
     }
     
     function renderAbsencesChart() {
       if (typeof Chart === 'undefined') return;
       const chartCard = document.getElementById('absences-chart-card');
-      const items = data.filter(d => !d.isLoading && d.frequency);
+      const items = data.filter(d => !d.isLoading && d.frequency && !isExcluded(d));
       
       if (items.length === 0) { 
         if (chartCard) chartCard.style.display = 'none'; 
@@ -1503,8 +1574,8 @@ let data = [];
         data: {
           labels: items.map(d => d.name.substring(0, 10) + '...'),
           datasets: [{ 
-            label: 'Faltas', 
-            data: items.map(d => (d.frequency && d.frequency.total_faltas) || 0), 
+            label: 'Dias de falta', 
+            data: items.map(d => freqDays((d.frequency && d.frequency.total_faltas) || 0, (d.frequency && d.frequency.aulas_per_session) || 4)), 
             borderColor: '#f43f5e', 
             backgroundColor: 'rgba(244,63,94,0.2)', 
             fill: true, 
@@ -1515,7 +1586,7 @@ let data = [];
           responsive: true, maintainAspectRatio: false,
           plugins: { legend: { display: false } },
           scales: {
-            y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' } },
+            y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'dias', color: '#999' }, grid: { color: 'rgba(255,255,255,0.1)' } },
             x: { ticks: { color: '#999', font: { size: 10 } }, grid: { display: false } }
           }
         }
@@ -1529,7 +1600,7 @@ let data = [];
       renderAbsencesChart();
       
       const chartCard = document.getElementById('chart-card');
-      const active = data.filter(d => !d.isLoading && d.status && d.status.needed > 0)
+      const active = data.filter(d => !d.isLoading && d.status && d.status.needed > 0 && !isExcluded(d))
         .sort((a, b) => b.status.needed - a.status.needed).slice(0, 10);
       if (active.length === 0) { chartCard.style.display = 'none'; return; }
       chartCard.style.display = 'block';
@@ -1646,7 +1717,7 @@ let data = [];
       document.getElementById('prof-best-grade').textContent = profileData.best_grade;
       document.getElementById('prof-best-subj').textContent = profileData.best_subject;
       let finalSemesters = [...profileData.semesters];
-      const currentGrades = liveData.filter(d => !d.isLoading && d.status);
+      const currentGrades = liveData.filter(d => !d.isLoading && d.status && !isExcluded(d));
       if (currentGrades.length > 0) {
         const currentAvgs = currentGrades.map(d => d.status.average || 0);
         const currentAvg = currentAvgs.length > 0 ? (currentAvgs.reduce((a, b) => a + b, 0) / currentAvgs.length) : 0;
@@ -1882,11 +1953,125 @@ let data = [];
           return { unlocked: count >= 6, current: Math.min(count, 6), max: 6 }; 
       }},
       
+      { id: 'guerrilheiro_de_elite', rarity: 'lendario', icon: '🎖️', name: 'Guerrilheiro de Elite', desc: 'Ser aprovado em ENFM067', getProgress: () => specialCourseState('ENFM067', 'ANATOMIA 1', 3) },
+
       { id: 'quase_la', rarity: 'comum', icon: '😅', name: 'Na Trave', desc: 'Passar com média igual a 5 ou 7 exatos (nota de corte)', getProgress: (d) => { 
           const u = d.some(c => c.status && (c.status.average === 5 || c.status.average === 7) && c.status.status && c.status.status.includes('Aprovado'));
           return { unlocked: !!u, current: u?1:0, max: 1 }; 
       }}
     ];
+
+    // Conquistas de disciplina especifica com prazo. Espelha app/domain/special_achievements.py:
+    // o servidor valida de novo ao reivindicar. Fim do semestre: X.1 -> 31/07/X, X.2 -> 31/01/X+1.
+    function specialSemesterEnd(sem) {
+      const m = /^(\d{4})\.(\d)$/.exec(String(sem || '').trim());
+      if (!m) return null;
+      const y = Number(m[1]);
+      if (m[2] === '1') return new Date(y, 6, 31);
+      if (m[2] === '2') return new Date(y + 1, 0, 31);
+      return new Date(y, 11, 31);
+    }
+    function specialAddMonths(d, months) {
+      const total = d.getFullYear() * 12 + d.getMonth() + months;
+      const y = Math.floor(total / 12), mo = total % 12;
+      const last = new Date(y, mo + 1, 0).getDate();
+      return new Date(y, mo, Math.min(d.getDate(), last));
+    }
+    function specialFmtDate(d) {
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    }
+    function specialCourseState(code, courseName, windowMonths) {
+      const hist = (profileData && profileData.history_raw) || (window.__initialProfile && window.__initialProfile.history_raw) || {};
+      const norm = t => String(t || '').replace(/\s+/g, ' ').trim().toUpperCase();
+      // o codigo pode vir em name (historico), code ou review_name (semestre atual)
+      const matches = c => {
+        const campos = [c.name, c.code, c.review_name].map(norm).filter(Boolean);
+        if (campos.some(n => n.includes(code))) return true;
+        return !campos.some(n => /^[A-Z]{2,6}\d{2,5}\b/.test(n)) && campos.some(n => n === courseName);
+      };
+      const approved = c => {
+        const st = norm(c.status);
+        if (st.includes('REPROVADO')) return false;
+        if (st.includes('APROVADO')) return true;
+        const sd = norm(c.status_dict && c.status_dict.status);
+        return sd === 'APROVADO' || sd === 'APPROVED';
+      };
+      const sems = [];
+      Object.keys(hist).forEach(sem => {
+        if (!/^\d{4}\.\d$/.test(sem)) return;
+        (hist[sem] || []).forEach(c => { if (matches(c) && approved(c)) sems.push(sem); });
+      });
+      if (sems.length === 0) {
+        // aprovado no semestre atual: o servidor so confere o historico, entao so libera depois que ele fechar
+        const emAndamento = (liveData || []).some(c => !c.isLoading && c.status && matches(c) && approved({ status: c.status.status }));
+        return { unlocked: false, current: emAndamento ? 1 : 0, max: 1, expired: false, deadline: null, awaitingHistory: emAndamento };
+      }
+      const deadline = specialAddMonths(specialSemesterEnd(sems.sort().pop()), windowMonths);
+      const today = new Date(); today.setHours(0, 0, 0, 0);
+      const expired = today > deadline;
+      return { unlocked: !expired, current: 1, max: 1, expired: expired, deadline: deadline };
+    }
+
+
+    // dados ficticios so para o /demo mostrar a aba Grade
+    const DEMO_GRADE_HISTORY = {
+      '2025.2': [
+        { name: 'COMP001 - INTRODUÇÃO À COMPUTAÇÃO', status: 'APROVADO' },
+        { name: 'COMP359 - PROGRAMAÇÃO 1', status: 'APROVADO' },
+        { name: 'COMP360 - LÓGICA PARA COMPUTAÇÃO', status: 'APROVADO' },
+        { name: 'COMP361 - COMPUTAÇÃO, SOCIEDADE E ÉTICA', status: 'APROVADO' },
+        { name: 'CPT0035 - CÁLCULO 1', status: 'REPROVADO POR NOTA' },
+      ],
+      '2026.1': [{ name: 'CPT0035 - CÁLCULO 1', status: 'APROVADO' }, { name: 'FISI001 - FÍSICA GERAL', status: 'APROVADO' }],
+    };
+    const DEMO_GRADE_LIVE = [
+      { name: 'MATEMÁTICA DISCRETA', code: 'COMP362', status: { status: 'Em andamento' } },
+    ];
+    // ---- Grade curricular -------------------------------------------------------------------
+    let _gradeSlice = null;
+    let _gradeState = 'idle';        // idle | loading | error
+    let _gradeError = '';
+
+    function gradeProgram() {
+      if (userProgram) return userProgram;
+      const live = (liveData || []).find(d => d.obs && /\(\d+\)\s*$/.test(d.obs));
+      return live ? live.obs : '';
+    }
+
+    async function loadGradeSlice() {
+      const isDemo = window.location.pathname === '/demo';
+      const program = gradeProgram();
+      if (!isDemo && !program) { _gradeState = 'error'; _gradeError = 'Ainda não sabemos qual é o seu curso. Espere o painel terminar de carregar e abra esta aba de novo.'; return; }
+      _gradeState = 'loading';
+      try {
+        const resp = await fetch(isDemo ? '/api/curriculum/demo' : '/api/curriculum?program=' + encodeURIComponent(program));
+        const body = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(body.error || 'Falha ao carregar a grade.');
+        _gradeSlice = body;
+        _gradeState = 'idle';
+      } catch (e) {
+        _gradeState = 'error';
+        _gradeError = e.message || 'Falha ao carregar a grade.';
+      }
+      if (document.getElementById('view-grade').classList.contains('active')) renderGrade();
+    }
+
+    function renderGrade() {
+      const el = document.getElementById('grade-container');
+      if (!el) return;
+      if (!_gradeSlice) {
+        if (_gradeState === 'idle') { loadGradeSlice(); }
+        el.innerHTML = _gradeState === 'error'
+          ? `<div class="gr-empty"><div style="font-size:40px;margin-bottom:12px;">🗂️</div><div style="font-weight:700;color:#fff;margin-bottom:6px;">Grade indisponível</div><p>${escapeHtml(_gradeError)}</p></div>`
+          : '<div class="gr-empty"><p>Carregando a grade do seu curso...</p></div>';
+        return;
+      }
+      const isDemo = window.location.pathname === '/demo';
+      const hist = isDemo ? DEMO_GRADE_HISTORY : (profileData && profileData.history_raw) || (window.__initialProfile && window.__initialProfile.history_raw) || {};
+      const res = Curriculum.compute(_gradeSlice, hist, isDemo ? DEMO_GRADE_LIVE : liveData);
+      Curriculum.render(el, _gradeSlice, res, renderGrade);
+      if (!isDemo && !profileData && !(window.__initialProfile && window.__initialProfile.history_raw)) loadAcademicProfile().then(() => { if (document.getElementById('view-grade').classList.contains('active')) renderGrade(); });
+    }
 
     function hasGradeVal(course, val) {
       if (!course.grades) return false;
@@ -1936,7 +2121,7 @@ let data = [];
       list.innerHTML = '';
       statsContainer.innerHTML = '';
       
-      const validData = data.filter(d => !d.isLoading);
+      const validData = data.filter(d => !d.isLoading && !isExcluded(d));
       const achs = ACHIEVEMENTS_DB.map(ach => ({ ...ach, state: ach.getProgress(validData) }));
       achs.sort((a, b) => {
         const aUnlocked = a.state.unlocked ? 1 : 0;
@@ -2018,11 +2203,26 @@ let data = [];
           <div style="width:100%; height:4px; background:var(--bg-lighter); border-radius:2px; overflow:hidden;">
             <div style="height:100%; width:100%; background:${rColor.border};"></div>
           </div>`;
+        } else if (a.state.awaitingHistory) {
+           footHtml = `
+          <div style="width:100%; display:flex; justify-content:space-between; margin-bottom:4px;">
+            <span>APROVADO · AGUARDANDO HISTÓRICO</span>
+          </div>
+          <div style="font-size:10px; color:var(--text-muted);">Disponível para reivindicar quando o semestre entrar no seu histórico.</div>`;
+        } else if (a.state.expired) {
+           footHtml = `
+          <div style="width:100%; display:flex; justify-content:space-between; margin-bottom:4px;">
+            <span>PRAZO ENCERRADO</span>
+            <span>${specialFmtDate(a.state.deadline)}</span>
+          </div>
+          <div style="width:100%; height:4px; background:var(--bg-lighter); border-radius:2px; overflow:hidden;">
+            <div style="height:100%; width:100%; background:var(--text-muted); opacity:0.4;"></div>
+          </div>`;
         } else if (isCompleted) {
            footHtml = `
           <button id="claim-btn-${a.id}" onclick="claimAchievement('${a.id}')" style="width: 100%; background: ${rColor.border}; color: ${a.rarity === 'lendario' ? '#000' : '#fff'}; border: none; padding: 10px; border-radius: 4px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 11px; letter-spacing: 1px; box-shadow: 0 2px 8px ${rColor.shadow}; transition: transform 0.2s;">
             Reivindicar Título
-          </button>`;
+          </button>${a.state.deadline ? `<div style="font-size:10px; color:var(--text-muted); margin-top:6px;">Reivindique até ${specialFmtDate(a.state.deadline)}</div>` : ''}`;
         } else {
            footHtml = `
           <div style="width:100%; display:flex; justify-content:space-between; margin-bottom:4px;">
@@ -2083,6 +2283,17 @@ let data = [];
             }
         }
         
+        const exclBtn = document.getElementById('m-btn-exclude');
+        if (exclBtn) {
+          const paint = () => {
+            const ex = isExcluded(item);
+            exclBtn.textContent = ex ? 'Incluir nos cálculos' : 'Excluir dos cálculos';
+            exclBtn.classList.toggle('active', ex);
+          };
+          paint();
+          exclBtn.onclick = () => { toggleExcluded(item.id); paint(); };
+        }
+
         const status = item.status ? item.status.status : 'Indefinido';
         const badge = document.getElementById('m-status-badge');
         badge.textContent = status;
@@ -2112,6 +2323,18 @@ let data = [];
             }
         }
         
+        // Dica da REAV: so aparece aqui e como etiqueta no card, nunca misturada na mensagem
+        const reavHint = document.getElementById('m-reav-hint');
+        if (reavHint) {
+          const rn = item.status && item.status.reav_needed;
+          if (typeof rn === 'number') {
+            reavHint.innerHTML = `Tirando pelo menos <b>${rn.toFixed(1)}</b> na REAV, você evita a Final.`;
+            reavHint.style.display = 'block';
+          } else {
+            reavHint.style.display = 'none';
+          }
+        }
+
         // Status Widget (Atenção/Observação)
         const widget = document.getElementById('m-status-widget');
         const widgetVal = document.getElementById('m-status-val');
@@ -2451,7 +2674,14 @@ let data = [];
         } catch (e) { console.error("Error fetching medias em lote", e); }
     }
 
-    function closeModal() { document.getElementById('modal').style.display = 'none'; }
+    function closeModal() {
+      const m = document.getElementById('modal');
+      if (!m || m.style.display === 'none' || m.classList.contains('closing')) return;
+      const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (reduce) { m.style.display = 'none'; return; }
+      m.classList.add('closing');
+      setTimeout(() => { m.style.display = 'none'; m.classList.remove('closing'); }, 220);
+    }
     document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 
     // Perfil injetado pelo servidor no HTML: pinta o histórico sem esperar o stream.

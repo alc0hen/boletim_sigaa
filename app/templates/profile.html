@@ -35,7 +35,7 @@
 <nav>
     <div class="container nav-content">
         <div class="logo">Meu Perfil</div>
-        <a href="{{ url_for('main.dashboard') }}" class="btn-secondary" style="width:auto; padding:8px 16px; margin-top:0;">Voltar</a>
+        <a href="{{ url_for('dashboard.dashboard') }}" class="btn-secondary" style="width:auto; padding:8px 16px; margin-top:0;">Voltar</a>
     </div>
 </nav>
 <div class="container" style="margin-top: 2rem; max-width: 600px;">
@@ -50,13 +50,13 @@
         <h2 style="font-size: 1.5rem; margin-bottom: 0.5rem;">{{ user.name }}</h2>
         <p style="margin-bottom: 1.5rem; word-break: break-all;">{{ user.email }}</p>
         <div style="display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap;">
-            <a href="{{ url_for('main.logout') }}" class="btn-secondary" style="font-size: 0.8rem; width: auto; display: inline-block; padding: 6px 12px; margin-top: 0; border-radius: 6px;">Sair da Conta</a>
-            <form method="POST" action="{{ url_for('main.delete_account') }}" onsubmit="return confirm('Tem certeza? Isso apagará permanentemente sua conta, todas as suas contas vinculadas do SIGAA e todo o seu cache de histórico. Suas avaliações serão anonimizadas. Esta ação é irreversível.');" style="margin: 0;">
+            <a href="{{ url_for('auth.logout') }}" class="btn-secondary" style="font-size: 0.8rem; width: auto; display: inline-block; padding: 6px 12px; margin-top: 0; border-radius: 6px;">Sair da Conta</a>
+            <form method="POST" action="{{ url_for('dashboard.delete_account') }}" onsubmit="return confirm('Tem certeza? Isso apagará permanentemente sua conta, todas as suas contas vinculadas do SIGAA e todo o seu cache de histórico. Suas avaliações serão anonimizadas. Esta ação é irreversível.');" style="margin: 0;">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                 <button type="submit" style="font-size: 0.8rem; width: auto; display: inline-block; background: var(--danger); padding: 6px 12px; border-radius: 6px;">Excluir Conta</button>
             </form>
             {% if user.is_admin %}
-            <a href="{{ url_for('main.admin') }}" class="btn-primary" style="font-size: 0.8rem; width: auto; display: inline-block; background: var(--success); padding: 6px 12px; border-radius: 6px;">Painel Admin</a>
+            <a href="{{ url_for('admin.admin') }}" class="btn-primary" style="font-size: 0.8rem; width: auto; display: inline-block; background: var(--success); padding: 6px 12px; border-radius: 6px;">Painel Admin</a>
             {% endif %}
         </div>
     </div>
@@ -78,14 +78,14 @@
                     </div>
                     <div class="account-actions">
                         {% if acc.id != active_account_id %}
-                            <form action="{{ url_for('main.activate_account', id=acc.id) }}" method="POST">
+                            <form action="{{ url_for('dashboard.activate_account', id=acc.id) }}" method="POST">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                                 <button type="submit" class="btn-icon-only" title="Trocar para esta conta">
                                     <i class="bi bi-shuffle"></i>
                                 </button>
                             </form>
                         {% endif %}
-                        <form action="{{ url_for('main.unlink_account', id=acc.id) }}" method="POST" onsubmit="return confirm('Tem certeza que deseja remover esta conta?');">
+                        <form action="{{ url_for('dashboard.unlink_account', id=acc.id) }}" method="POST" onsubmit="return confirm('Tem certeza que deseja remover esta conta?');">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                             <button type="submit" class="btn-icon-only btn-danger" title="Remover conta">
                                 <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
@@ -115,7 +115,7 @@
         {% if error %}
             <div class="alert alert-error">{{ error }}</div>
         {% endif %}
-        <form method="POST" action="{{ url_for('main.link_account') }}" onsubmit="startLinkAnimation()">
+        <form method="POST" action="{{ url_for('dashboard.link_account') }}" onsubmit="startLinkAnimation()">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
             <select name="institution" class="inst-dropdown" required style="margin-bottom: 1rem;">
                 <option value="" disabled>Selecione a Instituição</option>
@@ -126,7 +126,7 @@
             <input type="password" name="password" placeholder="Senha do SIGAA" required style="margin-bottom: 1rem;">
             <button type="submit" id="btn-submit-link">Conectar</button>
             <p style="text-align: center; font-size: 11px; color: var(--text-muted); margin-top: 10px;">
-                Ao prosseguir, você concorda com nossos <a href="{{ url_for('main.privacy') }}" style="color: var(--accent); text-decoration: none;">Termos de Uso e Política de Privacidade</a>.
+                Ao prosseguir, você concorda com nossos <a href="{{ url_for('dashboard.privacy') }}" style="color: var(--accent); text-decoration: none;">Termos de Uso e Política de Privacidade</a>.
             </p>
         </form>
     </div>

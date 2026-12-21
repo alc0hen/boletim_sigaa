@@ -48,13 +48,6 @@ def resolve_sigaa_url(institution: str, submitted_url: str=None) -> str:
 
 def _backend_preference() -> str:
     return os.environ.get('SIGAA_BACKEND', 'auto').strip().lower()
-_local_enrollment: dict[str, dict] = {}
-_LOCAL_ENROLLMENT_TTL = 900
-
-def _prune_local_enrollment():
-    cutoff = time.time() - _LOCAL_ENROLLMENT_TTL
-    for token in [t for t, s in _local_enrollment.items() if s['updated_at'] < cutoff]:
-        _local_enrollment.pop(token, None)
 
 class _RemoteBackend:
     name = REMOTE
@@ -189,11 +182,19 @@ class _LocalBackend:
             raise SigaaError(f'Vínculo não encontrado: {bond_id}')
         return bonds[index]
 
-    def _enrollment_state(self):
-        _prune_local_enrollment()
+    async def _enrollment_state(self):
         if not self.enrollment_token:
+            import uuid
             self.enrollment_token = uuid.uuid4().hex
-        return _local_enrollment.setdefault(self.enrollment_token, {'updated_at': time.time()})
+        from app.cache import get as cache_get
+        data = await cache_get('enrollment', self.enrollment_token) or {}
+        return data
+
+    async def _save_enrollment_state(self, state):
+        from app.cache import set as cache_set
+        import time
+        state['updated_at'] = time.time()
+        await cache_set('enrollment', self.enrollment_token, state, ttl=900)
 
     @staticmethod
     def _bond_summary(bond_id, status, bond):
@@ -249,22 +250,24 @@ class _LocalBackend:
     async def get_enrollment(self, bond_id):
         bond = self._find_bond(bond_id)
         result = await bond.get_enrollment_disciplines()
-        state = self._enrollment_state()
-        state.update({'view_state': result.get('view_state'), 'action_url': result.get('action_url'), 'updated_at': time.time()})
+        state = await self._enrollment_state()
+        state.update({'view_state': result.get('view_state'), 'action_url': result.get('action_url')})
+        await self._save_enrollment_state(state)
         return {'levels': result.get('levels'), 'view_state': result.get('view_state')}
 
     async def submit_enrollment(self, bond_id, selected_class_ids):
         bond = self._find_bond(bond_id)
-        state = self._enrollment_state()
+        state = await self._enrollment_state()
         if not state.get('view_state'):
             raise SigaaError('Consulte as turmas antes de submeter a matrícula.')
         page = await bond.submit_enrollment(selected_class_ids, state['view_state'], action_url=state.get('action_url'))
-        state.update({'confirm_view_state': page.view_state, 'confirm_body': page.body, 'updated_at': time.time()})
+        state.update({'confirm_view_state': page.view_state, 'confirm_body': page.body})
+        await self._save_enrollment_state(state)
         return {'html': page.body, 'view_state': page.view_state}
 
     async def confirm_enrollment(self, bond_id, password):
         bond = self._find_bond(bond_id)
-        state = self._enrollment_state()
+        state = await self._enrollment_state()
         if not state.get('confirm_view_state'):
             raise SigaaError('Submeta a seleção de turmas antes de confirmar.')
         password_page = await bond.request_confirmation_page(state['confirm_view_state'])
@@ -273,7 +276,8 @@ class _LocalBackend:
 
     async def logout(self):
         if self.enrollment_token:
-            _local_enrollment.pop(self.enrollment_token, None)
+            from app.cache import delete as cache_delete
+            await cache_delete('enrollment', self.enrollment_token)
 
     def state(self):
         state = {'backend': LOCAL, 'cookies': self.cookies}

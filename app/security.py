@@ -70,16 +70,20 @@ class RateLimiter:
         return 0.0
 
     async def check(self, key: str) -> float:
-        from .cache import client
+        from .cache import run_redis
         rkey = self._redis_key(key)
         try:
-            pipe = client.pipeline()
-            pipe.incr(rkey)
-            pipe.ttl(rkey)
-            count, ttl = await pipe.execute()
-            if ttl is None or ttl < 0:
-                await client.expire(rkey, int(self.window_seconds))
-                ttl = int(self.window_seconds)
+            async def _do(client):
+                pipe = client.pipeline()
+                pipe.incr(rkey)
+                pipe.ttl(rkey)
+                count, ttl = await pipe.execute()
+                if ttl is None or ttl < 0:
+                    await client.expire(rkey, int(self.window_seconds))
+                    ttl = int(self.window_seconds)
+                return count, ttl
+
+            count, ttl = await run_redis(_do)
             if count > self.max_attempts:
                 return float(max(ttl, 1))
             return 0.0
@@ -88,9 +92,9 @@ class RateLimiter:
             return self._check_local(key)
 
     async def reset(self, key: str):
-        from .cache import client
+        from .cache import run_redis
         self._hits.pop(key, None)
         try:
-            await client.delete(self._redis_key(key))
+            await run_redis(lambda client: client.delete(self._redis_key(key)))
         except Exception as exc:
             logger.warning('Falha ao resetar rate limit no Redis: %s', exc)

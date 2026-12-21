@@ -1544,10 +1544,12 @@
     }
     
     body:has(#view-matricula.active) .m-topbar,
+    body:has(#view-grade.active) .m-topbar,
     body:has(#view-achievements.active) .m-topbar {
       display: none !important;
     }
     body:has(#view-matricula.active) .main-content,
+    body:has(#view-grade.active) .main-content,
     body:has(#view-achievements.active) .main-content {
       margin-top: 0 !important;
       padding-top: 24px !important;
@@ -2244,3 +2246,167 @@
 }
 
 
+
+/* ========================================================================= */
+/* Fluidez: entradas escalonadas, transicoes de aba/modal e microinteracoes   */
+/* ========================================================================= */
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* troca de aba: sobe levemente enquanto aparece */
+.view-section.active { animation: viewIn 0.35s var(--ease-out) both; }
+@keyframes viewIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* cards da lista: entram uma unica vez, em cascata (--i definido no JS) */
+.m-item {
+  transition: transform 0.28s var(--ease-out), box-shadow 0.28s var(--ease-out),
+              border-color 0.2s ease, background 0.2s ease, opacity 0.3s ease, filter 0.3s ease;
+}
+.m-item.enter { animation: itemIn 0.5s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes itemIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to   { opacity: 1; transform: none; }
+}
+@media (hover: hover) {
+  .m-item:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.65); }
+}
+.m-item:active { transform: scale(0.985); }
+
+/* exclusao dos calculos */
+.m-item.excluded { opacity: 0.5; filter: grayscale(0.7); }
+.m-item.excluded:hover { opacity: 0.85; filter: none; }
+.tag-excluded {
+  display: inline-block; vertical-align: middle; margin-left: 4px;
+  font-size: 8.5px; font-weight: 800; letter-spacing: 0.05em; padding: 2px 6px;
+  border-radius: 4px; color: var(--text-muted); border: 1px solid var(--border);
+}
+.m-item-excl {
+  position: absolute; top: 6px; right: 6px;
+  width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: transparent; border: 1px solid transparent; color: var(--text-muted);
+  font-size: 14px; line-height: 1; cursor: pointer; opacity: 0.45;
+  transition: opacity 0.2s ease, background 0.2s ease, color 0.2s ease, transform 0.2s var(--ease-out);
+}
+.m-item:hover .m-item-excl, .m-item-excl:focus-visible { opacity: 1; }
+.m-item-excl:hover { background: rgba(239, 68, 68, 0.15); color: var(--danger); transform: scale(1.1); }
+.m-item.excluded .m-item-excl:hover { background: rgba(52, 211, 153, 0.15); color: var(--success); }
+
+/* modal: o painel e o fundo ja tinham animacao de entrada, mas o keyframe
+   'modalIn' nunca foi declarado. Agora entram e saem suavemente. */
+#modal { animation: overlayIn 0.25s ease both; }
+#modal.closing { animation: overlayOut 0.22s ease both; pointer-events: none; }
+#modal.closing .side-panel-content { animation: slideOutRight 0.22s cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes overlayIn  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlayOut { from { opacity: 1; } to { opacity: 0; } }
+@keyframes slideOutRight { from { transform: none; opacity: 1; } to { transform: translateX(40%); opacity: 0; } }
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(0.94) translateY(12px); }
+  to   { opacity: 1; transform: none; }
+}
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.8); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* frequencia: anel preenche do zero e o corpo expande sem salto */
+.freq-item { transition: border-color 0.25s ease, background 0.25s ease, transform 0.25s var(--ease-out); }
+.freq-ring .fg { transition: stroke-dashoffset 0.9s var(--ease-out); }
+.freq-chevron { transition: transform 0.3s var(--ease-out); }
+.freq-item.enter { animation: itemIn 0.45s var(--ease-out) backwards; animation-delay: calc(var(--i, 0) * 40ms); }
+.stat-grid .stat-box { animation: itemIn 0.45s var(--ease-out) backwards; }
+.stat-grid .stat-box:nth-child(2) { animation-delay: 50ms; }
+.stat-grid .stat-box:nth-child(3) { animation-delay: 100ms; }
+.stat-grid .stat-box:nth-child(4) { animation-delay: 150ms; }
+
+/* sem ajuste de transicao em prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .view-section.active, .m-item.enter, .freq-item.enter, .stat-grid .stat-box,
+  #modal, #modal.closing, #modal.closing .side-panel-content { animation: none !important; }
+  .m-item, .m-item:hover, .freq-ring .fg { transition: none !important; transform: none !important; }
+}
+
+
+/* ---- Grade curricular ------------------------------------------------------------------- */
+#view-grade .gr-head { padding: 8px 0 18px; text-align: center; }
+.gr-eyebrow { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--text-muted); font-weight: 700; }
+.gr-title { font-family: var(--font-serif); font-size: 24px; margin: 6px 0 4px; color: #fff; }
+.gr-sub { font-size: 12px; color: var(--text-muted); }
+.gr-stats { margin-bottom: 14px; }
+.gr-de { font-size: 14px; opacity: .55; font-weight: 600; }
+.gr-prog { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px 14px; margin-bottom: 14px; }
+.gr-prog-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin: 8px 0 5px; }
+.gr-prog-row:first-child { margin-top: 0; }
+.gr-prog-row b { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gr-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; }
+.gr-bar-fill { height: 100%; border-radius: 99px; transition: width .6s var(--ease-out, ease); }
+.gr-chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
+.gr-chips::-webkit-scrollbar { display: none; }
+.gr-chip { flex-shrink: 0; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-muted); border-radius: 99px; padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .2s; }
+.gr-chip:hover { color: #fff; border-color: #3a3f4e; }
+.gr-chip.active { background: var(--accent-soft); border-color: var(--accent); color: #fff; }
+.gr-period { background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; margin-bottom: 10px; overflow: hidden; }
+.gr-period > summary { list-style: none; display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 13px 14px; cursor: pointer; }
+.gr-period > summary::-webkit-details-marker { display: none; }
+.gr-period > summary .gr-bar { grid-column: 1 / -1; height: 4px; }
+.gr-period-t { font-weight: 700; font-size: 14px; color: #f2f4f8; }
+.gr-period-n { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.gr-period > summary::after { content: ''; display: none; }
+.gr-list { border-top: 1px solid rgba(255,255,255,.07); }
+.gr-item { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-bottom: 1px solid rgba(255,255,255,.05); }
+.gr-item:last-child { border-bottom: 0; }
+.gr-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; background: #475069; }
+.gr-info { flex: 1; min-width: 0; }
+.gr-nome { font-size: 13.5px; font-weight: 600; color: #e6e9f0; line-height: 1.3; }
+.gr-meta { font-size: 11px; color: #8891a3; margin-top: 2px; line-height: 1.45; }
+.gr-code { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.gr-pill { flex-shrink: 0; font-size: 10.5px; font-weight: 700; padding: 4px 9px; border-radius: 99px; color: #8891a3; background: rgba(255,255,255,.06); }
+.gr-concluida .gr-dot { background: var(--success); }
+.gr-concluida .gr-pill { color: #34d399; background: rgba(52,211,153,.12); }
+.gr-concluida .gr-nome { color: #aab2c2; }
+.gr-cursando .gr-dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(59,130,246,.2); }
+.gr-cursando .gr-pill { color: #60a5fa; background: rgba(59,130,246,.14); }
+.gr-disponivel .gr-dot { background: #e2e8f0; }
+.gr-disponivel .gr-pill { color: #e2e8f0; background: rgba(255,255,255,.09); }
+.gr-bloqueada .gr-dot { background: var(--warning); }
+.gr-bloqueada .gr-pill { color: #fbbf24; background: rgba(251,191,36,.12); }
+.gr-cod.ok { color: #34d399; }
+.gr-cod.falta { color: #fbbf24; font-weight: 700; }
+.gr-nota { font-size: 11.5px; color: var(--text-muted); line-height: 1.5; margin: 14px 2px 0; opacity: .8; }
+.gr-empty { text-align: center; padding: 48px 20px; color: var(--text-muted); font-size: 13px; }
+#view-grade.active .gr-period { animation: viewIn .35s var(--ease-out, ease) backwards; }
+
+
+/* Etiquetas de nota: rotulo em cima, valor embaixo. Largura fixa, cabem 5 numa linha e o card nao cresce */
+.m-item-badges { display: grid; grid-template-columns: repeat(auto-fill, 50px); gap: 4px; justify-content: start; margin-top: 8px; }
+.m-badge { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 50px; height: 34px;
+  padding: 0; box-sizing: border-box; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: 0; border-radius: 7px; }
+.m-badge-k { font-size: 8.5px; font-weight: 700; opacity: .75; text-transform: uppercase; letter-spacing: .04em; }
+.m-badge-v { font-size: 13px; font-weight: 800; margin-top: 3px; }
+.m-badge-reav { color: var(--warning); background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.35); cursor: help; }
+
+/* dica da REAV no modal */
+.m-reav-hint { margin: 4px 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 13px; line-height: 1.4;
+  color: #fbbf24; background: rgba(245, 158, 11, 0.08); border-left: 3px solid var(--warning); }
+.m-reav-hint b { color: #fff; font-weight: 800; }
+
+/* Cards de disciplina compactos e do mesmo tamanho: as etiquetas nunca quebram de linha */
+.m-group-list { align-items: stretch; }
+.m-item { padding: 12px 16px; gap: 12px; min-height: 104px; }
+
+/* celular: etiquetas e coluna da media mais estreitas para as 5 etiquetas caberem numa linha */
+@media (max-width: 600px) {
+  .m-item { padding: 12px 14px; gap: 10px; }
+  .m-item-right { min-width: 62px; }
+  .m-item-badges { grid-template-columns: repeat(auto-fill, 41px); gap: 3px; }
+  .m-badge { width: 41px; height: 32px; border-radius: 6px; }
+  .m-badge-k { font-size: 7.5px; letter-spacing: .02em; }
+  .m-badge-v { font-size: 12px; margin-top: 2px; }
+}
+
+/* aviso: curso sem pre-requisitos cadastrados no SIGAA */
+.gr-aviso { margin: 14px 0 4px; padding: 10px 14px; border-left: 3px solid var(--warning); border-radius: 6px;
+  background: rgba(245, 158, 11, 0.08); color: var(--text-main); font-size: 12px; line-height: 1.5; }
+.gr-aviso b { color: var(--warning); }

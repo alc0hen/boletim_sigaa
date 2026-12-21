@@ -1,3 +1,4 @@
+import math
 from abc import ABC, abstractmethod
 from typing import List, Dict, Any, Optional
 from .models import Grade, CourseStatus, CourseResult, GradeType
@@ -17,7 +18,7 @@ class AcademicCalculator(ABC):
                     val = g.get('value')
                     if val is not None:
                         return float(val)
-                    if g.get('type') == 'group' or g.get('type') == 'group':
+                    if g.get('type') == 'group':
                         sub_grades = g.get('grades', [])
                         valid_subs = [sg['value'] for sg in sub_grades if sg.get('value') is not None]
                         if valid_subs:
@@ -120,6 +121,25 @@ class IFAcademicCalculator(AcademicCalculator):
 
 class UFAcademicCalculator(AcademicCalculator):
 
+    @staticmethod
+    def _reav_needed(av1, av2, reav, final_exam) -> Optional[float]:
+        """Nota minima na REAV para atingir media 7 e dispensar a Final.
+
+        A REAV substitui a menor das duas avaliacoes, entao a media passa a ser
+        (maior AV + REAV) / 2 e basta REAV >= 14 - maior AV. Retorna None quando
+        a informacao nao se aplica (falta uma AV, REAV ou Final ja lancadas, media
+        ja suficiente) ou quando nem tirando 10 na REAV a media chegaria a 7.
+        """
+        if av1 is None or av2 is None or reav is not None or final_exam is not None:
+            return None
+        if (av1 + av2) / 2 >= 7.0:
+            return None
+        needed = 14.0 - max(av1, av2)
+        if needed > 10.0:
+            return None
+        # arredonda para cima em 1 casa para nao subestimar a nota exigida
+        return max(0.0, math.ceil(needed * 10 - 1e-9) / 10)
+
     def calculate(self, grades: List[Dict[str, Any]]) -> CourseResult:
         av1 = self._get_grade_value(grades, ['AV1', '1'])
         av2 = self._get_grade_value(grades, ['AV2', '2'])
@@ -140,6 +160,7 @@ class UFAcademicCalculator(AcademicCalculator):
         message = ''
         has_av1 = av1 is not None
         has_av2 = av2 is not None
+        reav_needed = self._reav_needed(av1, av2, reav, final_exam)
         if not (has_av1 and has_av2) and final_exam is None:
             if has_av1:
                 needed_for_pass = max(0.0, 14.0 - val_av1)
@@ -177,4 +198,4 @@ class UFAcademicCalculator(AcademicCalculator):
                 needed = max(0.0, needed_final)
                 message = f'Precisa de {needed:.1f} na Final'
         details = {'av1': av1, 'av2': av2, 'reav': reav, 'final': final_exam, 'nf': nf}
-        return CourseResult(status=status, average=nf, needed=needed, details=details, message=message, is_critical=status == CourseStatus.FAILED)
+        return CourseResult(status=status, average=nf, needed=needed, details=details, message=message, is_critical=status == CourseStatus.FAILED, reav_needed=reav_needed)

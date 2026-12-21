@@ -25,6 +25,10 @@ def create_app():
     app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
     app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=1)
     app.config['SESSION_PERMANENT'] = True
+    
+    from .session import RedisSessionInterface
+    app.session_interface = RedisSessionInterface()
+
     database_url = os.environ.get('DATABASE_URL', 'sqlite:///app.db')
     app.config['DATABASE_URL'] = database_url
     app.config['GOOGLE_CLIENT_ID'] = os.environ.get('GOOGLE_CLIENT_ID', 'placeholder-client-id')
@@ -59,8 +63,7 @@ def create_app():
             expected = session.get('_csrf_token')
             if not token or not expected or (not hmac.compare_digest(str(token), str(expected))):
                 abort(403)
-    from . import routes
-    app.register_blueprint(routes.bp)
+    
 
     @app.before_serving
     async def setup():
@@ -142,4 +145,12 @@ def create_app():
             return exc
         http_log.error(f'❌ Exceção não tratada em {req.method} {req.path}\n' + traceback.format_exc())
         return (jsonify(error='Erro interno do servidor'), 500)
+    
+    from app.routes import auth_bp, dashboard_bp, stream_bp, matricula_bp, avaliacoes_bp, admin_bp
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(dashboard_bp)
+    app.register_blueprint(stream_bp)
+    app.register_blueprint(matricula_bp)
+    app.register_blueprint(avaliacoes_bp)
+    app.register_blueprint(admin_bp)
     return app
