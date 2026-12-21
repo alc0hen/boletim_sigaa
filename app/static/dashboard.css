@@ -2410,3 +2410,24 @@
 .gr-aviso { margin: 14px 0 4px; padding: 10px 14px; border-left: 3px solid var(--warning); border-radius: 6px;
   background: rgba(245, 158, 11, 0.08); color: var(--text-main); font-size: 12px; line-height: 1.5; }
 .gr-aviso b { color: var(--warning); }
+
+/* pop-up de novidades (whatsnew.js): painel pequeno, sem enfeite */
+.wn-overlay { position: fixed; inset: 0; z-index: 9000; display: flex; align-items: flex-end; justify-content: center; padding: 16px;
+  background: rgba(0, 0, 0, 0.45); opacity: 0; transition: opacity .2s ease; }
+.wn-overlay.open { opacity: 1; }
+.wn-card { width: 100%; max-width: 340px; padding: 14px 16px 14px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); transform: translateY(8px); transition: transform .2s ease; }
+.wn-overlay.open .wn-card { transform: none; }
+.wn-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.wn-head h2 { margin: 0; font-size: 14px; font-weight: 700; color: var(--text-main); }
+.wn-x { border: 0; background: none; color: var(--text-muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.wn-list { margin: 0; padding: 0; list-style: none; }
+.wn-list li { position: relative; padding: 4px 0 4px 12px; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.wn-list li::before { content: ''; position: absolute; left: 0; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.wn-list b { color: var(--text-main); font-weight: 600; }
+.wn-soon { margin: 8px 0 12px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-muted); }
+.wn-soon b { color: var(--warning); font-weight: 600; }
+.wn-btn { display: block; margin-left: auto; padding: 6px 16px; border: 0; border-radius: 8px; font-size: 12px; font-weight: 600; color: #fff; background: var(--accent); cursor: pointer; }
+.wn-btn:hover { filter: brightness(1.1); }
+@media (min-width: 700px) { .wn-overlay { align-items: center; } }
+@media (prefers-reduced-motion: reduce) { .wn-overlay, .wn-card { transition: none; } }
