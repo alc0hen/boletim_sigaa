@@ -57,9 +57,12 @@
       (history[sem] || []).forEach(c => {
         const kind = approvalKind(c.status, c.status_dict && c.status_dict.status);
         if (!kind) return;
-        const info = { sem, kind, nome: displayName(c) };
+        const info = { sem, kind, nome: displayName(c), temCodigo: false };
         const code = codeOf(c);
-        if (code) ctx.done.set(code, info); else ctx.doneNames.set(nameKey(info.nome), info);
+        info.temCodigo = !!code; info.codigo = code;
+        if (code) ctx.done.set(code, info);
+        // o nome tambem vale: aluno de matriz antiga tem codigos antigos (LETL024) para disciplinas que a grade atual chama de outro codigo
+        ctx.doneNames.set(nameKey(info.nome), info);
       });
     });
     (live || []).forEach(c => {
@@ -69,11 +72,13 @@
       const nome = displayName(c);
       const kind = approvalKind(stt);
       if (kind) {
-        const info = { sem: 'atual', kind, nome };
-        if (code) ctx.done.set(code, info); else ctx.doneNames.set(nameKey(nome), info);
+        const info = { sem: 'atual', kind, nome, temCodigo: !!code, codigo: code };
+        if (code) ctx.done.set(code, info);
+        ctx.doneNames.set(nameKey(nome), info);
       } else if (!norm(stt).includes('REPROVADO')) {
         const info = { sem: 'atual', nome };
-        if (code) ctx.current.set(code, info); else ctx.currentNames.set(nameKey(nome), info);
+        if (code) ctx.current.set(code, info);
+        ctx.currentNames.set(nameKey(nome), info);
       }
     });
     return ctx;
@@ -130,7 +135,7 @@
       const chave = nameKey(comp.nome);
       const direto = ctx.done.get(comp.codigo) || ctx.doneNames.get(chave);
       if (direto) {
-        usadas.add(comp.codigo); usadas.add('n:' + chave);
+        usadas.add(comp.codigo); usadas.add('n:' + chave); if (direto.codigo) usadas.add(direto.codigo);
         return { status: 'concluida', sem: direto.sem, dispensa: direto.kind === 'dispensa' };
       }
       if (r.eq && satisfaz(r.eq, c => feito(c, 0)) === true) {
@@ -188,10 +193,11 @@
     // cursadas e aprovadas que nao aparecem em nenhuma lista desta matriz
     const foraDaGrade = [];
     ctx.done.forEach((info, code) => { if (!usadas.has(code) && !todos.some(c => c.codigo === code)) foraDaGrade.push({ codigo: code, nome: info.nome, sem: info.sem }); });
-    ctx.doneNames.forEach((info, key) => { if (!usadas.has('n:' + key) && !todos.some(c => nameKey(c.nome) === key)) foraDaGrade.push({ codigo: null, nome: info.nome, sem: info.sem }); });
+    ctx.doneNames.forEach((info, key) => { if (!info.temCodigo && !usadas.has('n:' + key) && !todos.some(c => nameKey(c.nome) === key)) foraDaGrade.push({ codigo: null, nome: info.nome, sem: info.sem }); });
     foraDaGrade.sort((a, b) => String(a.sem).localeCompare(String(b.sem)) || String(a.nome).localeCompare(String(b.nome), 'pt'));
 
-    return { periodos, optativas, resumo, foraDaGrade, semRequisitos: !slice.tem_requisitos, feito: code => feito(code, 0) };
+    const primeiroSemestre = Object.keys(history || {}).filter(s => /^\d{4}\.\d$/.test(s)).sort()[0] || null;
+    return { periodos, optativas, resumo, foraDaGrade, primeiroSemestre, semRequisitos: !slice.tem_requisitos, feito: code => feito(code, 0) };
   }
 
   // ---- desenho --------------------------------------------------------------------------
@@ -202,6 +208,13 @@
     if (!slice.tem_requisitos || !rc || !rc.total || rc.com / rc.total >= 0.1) return '';
     const quase = rc.com ? `Só ${rc.com} de ${rc.total} disciplinas desta grade têm pré-requisito cadastrado` : 'Nenhuma disciplina desta grade tem pré-requisito cadastrado';
     return `<div class="gr-aviso"><b>Pré-requisitos não cadastrados no SIGAA.</b> ${quase}, então quase tudo aparece como Disponível, mesmo que o PPC do curso exija uma ordem. Confira a ordem das disciplinas no PPC ou com a coordenação antes de se matricular.</div>`;
+  }
+
+  // Quem entrou antes da matriz vigente cursou outra grade (outros codigos); o casamento aqui e por codigo, equivalencia e nome
+  function avisoMatriz(slice, res) {
+    const ini = res.primeiroSemestre, desde = slice.matriz && slice.matriz.ano_periodo;
+    if (!ini || !desde || ini >= desde) return '';
+    return `<div class="gr-aviso"><b>Você começou em ${esc(ini)}, antes desta matriz (${esc(desde)}).</b> Suas primeiras disciplinas são de uma grade anterior, que não temos cadastrada. Casamos pelo código, pelas equivalências do SIGAA e pelo nome, mas alguma disciplina concluída pode aparecer como pendente. Confira com a coordenação.</div>`;
   }
 
   const ROTULO = { concluida: 'Concluída', cursando: 'Cursando', disponivel: 'Disponível', bloqueada: 'Bloqueada', pendente: 'Pendente' };
@@ -274,7 +287,7 @@
         <div class="gr-prog-row"><span>Obrigatórias</span><b>${r.chConcluida} / ${r.chTotal} h</b></div>${barra(r.chConcluida, r.chTotal, 'var(--success)')}
         <div class="gr-prog-row"><span>Optativas</span><b>${res.optativas.chConcluida} / ${res.optativas.chMinima} h</b></div>${barra(res.optativas.chConcluida, res.optativas.chMinima, 'var(--accent)')}
       </div>
-      ${avisoRequisitos(slice)}
+      ${avisoMatriz(slice, res)}${avisoRequisitos(slice)}
       <div class="gr-chips">${FILTROS.map(([k, n]) => `<button type="button" class="gr-chip${estado.filtro === k ? ' active' : ''}" data-gr-filtro="${k}">${n}</button>`).join('')}</div>`;
 
     res.periodos.forEach(p => {
