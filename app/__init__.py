@@ -36,6 +36,19 @@ def create_app():
     init_db(database_url, pool_pre_ping=True, pool_recycle=300)
     google_oauth.init_app(app)
 
+    static_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static')
+
+    def _url_for_versionado(endpoint, **values):
+        """url_for que acrescenta ?v=<mtime> aos arquivos estaticos: ao trocar o arquivo, o navegador
+        baixa de novo em vez de usar a copia em cache."""
+        from quart import url_for
+        if endpoint == 'static' and 'v' not in values and values.get('filename'):
+            try:
+                values['v'] = int(os.stat(os.path.join(static_dir, values['filename'])).st_mtime)
+            except OSError:
+                pass
+        return url_for(endpoint, **values)
+
     @app.context_processor
     def inject_globals():
         app_version = 'Unknown'
@@ -46,7 +59,7 @@ def create_app():
                 app_version = json.load(f).get('version', 'Unknown')
         except Exception as e:
             pass
-        return dict(csrf_token=generate_csrf_token, app_version=app_version)
+        return dict(csrf_token=generate_csrf_token, app_version=app_version, url_for=_url_for_versionado)
 
     @app.before_request
     async def enforce_session_lifetime():
