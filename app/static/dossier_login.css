@@ -57,6 +57,7 @@ html[data-layout="dossier"] .login-overlay {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   padding: 20px;
+  box-sizing: border-box;
 }
 
 html[data-layout="dossier"] .login-overlay > .login-spinner {
@@ -68,9 +69,11 @@ html[data-layout="dossier"] .dossier-loader-box {
   flex-direction: column;
   align-items: center;
   text-align: center;
-  width: 100%;
-  max-width: 380px;
-  padding: 36px 28px;
+  width: calc(100% - 32px);
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 32px 24px;
+  box-sizing: border-box;
   background: rgba(11, 13, 19, 0.96);
   border: 1px solid color-mix(in srgb, var(--inst-accent, #3b82f6) 42%, transparent);
   border-radius: 2px;
