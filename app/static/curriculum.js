@@ -51,18 +51,45 @@
     return null;
   }
 
+  function isFailed(...textos) {
+    const st = textos.map(norm).filter(Boolean).join(' ');
+    return Boolean(st && (st.includes('REPROVADO') || st.includes('FAILED')));
+  }
+
+  function recordFailure(map, key, sem, nome, codigo) {
+    if (!key) return;
+    const prev = map.get(key);
+    if (prev) {
+      prev.count += 1;
+      if (!prev.sems.includes(sem)) prev.sems.push(sem);
+      prev.sem = sem;
+    } else {
+      map.set(key, { sem, sems: [sem], count: 1, nome, temCodigo: !!codigo, codigo });
+    }
+  }
+
   function collect(history, live) {
-    const ctx = { done: new Map(), doneNames: new Map(), current: new Map(), currentNames: new Map() };
+    const ctx = {
+      done: new Map(), doneNames: new Map(),
+      current: new Map(), currentNames: new Map(),
+      failed: new Map(), failedNames: new Map(),
+    };
     Object.keys(history || {}).filter(s => /^\d{4}\.\d$/.test(s)).sort().forEach(sem => {
       (history[sem] || []).forEach(c => {
-        const kind = approvalKind(c.status, c.status_dict && c.status_dict.status);
-        if (!kind) return;
-        const info = { sem, kind, nome: displayName(c), temCodigo: false };
+        const st1 = c.status;
+        const st2 = c.status_dict && c.status_dict.status;
+        const kind = approvalKind(st1, st2);
         const code = codeOf(c);
-        info.temCodigo = !!code; info.codigo = code;
-        if (code) ctx.done.set(code, info);
-        // o nome tambem vale: aluno de matriz antiga tem codigos antigos (LETL024) para disciplinas que a grade atual chama de outro codigo
-        ctx.doneNames.set(nameKey(info.nome), info);
+        const nome = displayName(c);
+        if (kind) {
+          const info = { sem, kind, nome, temCodigo: !!code, codigo: code };
+          if (code) ctx.done.set(code, info);
+          // o nome tambem vale: aluno de matriz antiga tem codigos antigos (LETL024) para disciplinas que a grade atual chama de outro codigo
+          ctx.doneNames.set(nameKey(nome), info);
+        } else if (isFailed(st1, st2)) {
+          if (code) recordFailure(ctx.failed, code, sem, nome, code);
+          recordFailure(ctx.failedNames, nameKey(nome), sem, nome, code);
+        }
       });
     });
     (live || []).forEach(c => {
@@ -75,7 +102,10 @@
         const info = { sem: 'atual', kind, nome, temCodigo: !!code, codigo: code };
         if (code) ctx.done.set(code, info);
         ctx.doneNames.set(nameKey(nome), info);
-      } else if (!norm(stt).includes('REPROVADO')) {
+      } else if (isFailed(stt)) {
+        if (code) recordFailure(ctx.failed, code, 'atual', nome, code);
+        recordFailure(ctx.failedNames, nameKey(nome), 'atual', nome, code);
+      } else {
         const info = { sem: 'atual', nome };
         if (code) ctx.current.set(code, info);
         ctx.currentNames.set(nameKey(nome), info);
@@ -144,10 +174,28 @@
         const info = ctx.done.get(via[0]);
         return { status: 'concluida', via, sem: info ? info.sem : null };
       }
-      if (ctx.current.has(comp.codigo) || ctx.currentNames.has(chave)) return { status: 'cursando' };
+      if (ctx.current.has(comp.codigo) || ctx.currentNames.has(chave)) {
+        const failInfo = ctx.failed.get(comp.codigo) || ctx.failedNames.get(chave);
+        return failInfo ? { status: 'cursando', reprovadaAntes: failInfo } : { status: 'cursando' };
+      }
       if (r.eq) {
         const emCurso = codigosUsados(r.eq, c => cursando(c) || feito(c, 0));
         if (emCurso.length && satisfaz(r.eq, c => cursando(c) || feito(c, 0)) === true) return { status: 'cursando', via: emCurso };
+      }
+      const failInfo = ctx.failed.get(comp.codigo) || ctx.failedNames.get(chave);
+      if (failInfo) {
+        const preOk = slice.tem_requisitos ? satisfaz(r.pre, c => feito(c, 0)) : null;
+        const coOk = slice.tem_requisitos ? satisfaz(r.co, c => feito(c, 0) || cursando(c)) : null;
+        return {
+          status: 'reprovada',
+          sem: failInfo.sem,
+          sems: failInfo.sems,
+          count: failInfo.count,
+          pre: r.pre || null,
+          co: coOk === false ? r.co : null,
+          preOk,
+          coOk,
+        };
       }
       if (!slice.tem_requisitos) return { status: 'pendente' };
       const preOk = satisfaz(r.pre, c => feito(c, 0));
@@ -181,6 +229,7 @@
       total: obrig.length,
       concluidas: obrig.filter(i => i.status === 'concluida').length,
       cursando: obrig.filter(i => i.status === 'cursando').length,
+      reprovadas: obrig.filter(i => i.status === 'reprovada').length,
       disponiveis: obrig.filter(i => i.status === 'disponivel').length,
       bloqueadas: obrig.filter(i => i.status === 'bloqueada').length,
       pendentes: obrig.filter(i => i.status === 'pendente').length,
@@ -217,8 +266,8 @@
     return `<div class="gr-aviso"><b>Você começou em ${esc(ini)}, antes desta matriz (${esc(desde)}).</b> Suas primeiras disciplinas são de uma grade anterior, que não temos cadastrada. Casamos pelo código, pelas equivalências do SIGAA e pelo nome, mas alguma disciplina concluída pode aparecer como pendente. Confira com a coordenação.</div>`;
   }
 
-  const ROTULO = { concluida: 'Concluída', cursando: 'Cursando', disponivel: 'Disponível', bloqueada: 'Bloqueada', pendente: 'Pendente' };
-  const FILTROS = [['todas', 'Todas'], ['pendentes', 'A cursar'], ['cursando', 'Cursando'], ['concluida', 'Concluídas']];
+  const ROTULO = { concluida: 'Concluída', cursando: 'Cursando', reprovada: 'Reprovada', disponivel: 'Disponível', bloqueada: 'Bloqueada', pendente: 'Pendente' };
+  const FILTROS = [['todas', 'Todas'], ['reprovada', 'Reprovadas'], ['pendentes', 'A cursar'], ['cursando', 'Cursando'], ['concluida', 'Concluídas']];
   const estado = { filtro: 'todas', abertos: new Set(['1']), foraAberto: false, optAberto: false };
 
   function exprHtml(expr, feito) {
@@ -245,8 +294,13 @@
       if (i.via && i.via.length) meta.push(`por equivalência (${esc(i.via.join(', '))})`);
       if (i.dispensa) meta.push('dispensada');
       if (i.sem && i.sem !== 'atual') meta.push(esc(i.sem));
-    } else if (i.status === 'cursando' && i.via && i.via.length) {
-      meta.push(`por equivalência (${esc(i.via.join(', '))})`);
+    } else if (i.status === 'cursando') {
+      if (i.via && i.via.length) meta.push(`por equivalência (${esc(i.via.join(', '))})`);
+      if (i.reprovadaAntes) meta.push(`reprovada em ${esc(i.reprovadaAntes.sems.join(', '))}`);
+    } else if (i.status === 'reprovada') {
+      const semsTxt = (i.sems && i.sems.length ? i.sems : [i.sem]).filter(Boolean).map(s => s === 'atual' ? 'semestre atual' : s).join(', ');
+      if (semsTxt) meta.push(`reprovada em ${esc(semsTxt)}`);
+      if (i.count > 1) meta.push(`${i.count}×`);
     } else if (i.status === 'bloqueada') {
       const partes = [];
       if (i.preOk === false) partes.push(`Pré-requisito: ${exprHtml(i.pre, ctxFeito)}`);

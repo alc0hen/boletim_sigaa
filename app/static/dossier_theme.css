@@ -1,0 +1,197 @@
+/* =====================================================================
+   BOLETIM APP — DOSSIER THEME (Shared Foundation)
+   Inspirado na arquitetura visual de sorteios.css (projeto_tokens),
+   preservando 100% da identidade cromática e institucional do Boletim.
+   Ativado apenas quando <html data-layout="dossier">.
+   ===================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap');
+
+html[data-layout="dossier"] {
+  --dossier-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, 'Courier New', monospace;
+  --dossier-accent: var(--accent, var(--inst-accent, #3b82f6));
+  --dossier-accent-line: color-mix(in srgb, var(--dossier-accent) 42%, transparent);
+  --dossier-accent-soft: color-mix(in srgb, var(--dossier-accent) 12%, transparent);
+  --dossier-accent-faint: color-mix(in srgb, var(--dossier-accent) 22%, transparent);
+  --dossier-accent-glow: color-mix(in srgb, var(--dossier-accent) 18%, transparent);
+  --dossier-surface: rgba(12, 14, 20, 0.88);
+  --dossier-surface-elev: rgba(18, 20, 28, 0.94);
+  --dossier-rule: rgba(148, 163, 184, 0.18);
+  --dossier-rule-strong: rgba(148, 163, 184, 0.3);
+  --dossier-radius: 2px;
+  --dossier-shadow: 0 22px 54px rgba(0, 0, 0, 0.65);
+}
+
+/* Fundo atmosférico arquitetural (grid + ruído + scanline sutil na cor do campus) */
+.dossier-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  display: none;
+  background:
+    radial-gradient(circle at 50% 10%, color-mix(in srgb, var(--dossier-accent, #3b82f6) 11%, transparent) 0%, transparent 52%),
+    radial-gradient(circle at 85% 88%, color-mix(in srgb, var(--dossier-accent, #3b82f6) 6%, transparent) 0%, transparent 45%);
+}
+
+html[data-layout="dossier"] .dossier-backdrop {
+  display: block;
+}
+
+.dossier-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--dossier-accent, #3b82f6) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--dossier-accent, #3b82f6) 6%, transparent) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(circle at 50% 28%, #000 0%, transparent 80%);
+  -webkit-mask-image: radial-gradient(circle at 50% 28%, #000 0%, transparent 80%);
+}
+
+.dossier-noise {
+  position: absolute;
+  inset: 0;
+  opacity: 0.12;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/></filter><rect width="120" height="120" filter="url(%23n)" opacity="0.22"/></svg>');
+}
+
+.dossier-scanline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--dossier-accent, #3b82f6) 28%, transparent),
+    transparent
+  );
+  animation: dossier-scan 11s linear infinite;
+}
+
+@keyframes dossier-scan {
+  0% { transform: translateY(-10vh); }
+  100% { transform: translateY(110vh); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dossier-scanline {
+    animation: none;
+    display: none;
+  }
+}
+
+/* =====================================================================
+   Botão Flutuante de Alternância / Reversão Rápida
+   (Fica sempre disponível no canto inferior esquerdo, sem colidir com
+    a assinatura do dev no canto inferior direito.)
+   ===================================================================== */
+.dossier-switcher {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 1600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  background: rgba(10, 11, 16, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  border-radius: 6px;
+  font-family: var(--dossier-mono, 'JetBrains Mono', monospace);
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+html[data-layout="dossier"] .dossier-switcher {
+  border-radius: 2px;
+  border-color: var(--dossier-accent-line);
+}
+
+.dossier-switcher-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font-family: var(--dossier-mono, 'JetBrains Mono', monospace);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  width: auto !important;
+  border-radius: 4px;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+html[data-layout="dossier"] .dossier-switcher-btn {
+  border-radius: 2px;
+}
+
+.dossier-switcher-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+  transform: none;
+  box-shadow: none;
+}
+
+.dossier-switcher-btn.is-active {
+  background: var(--dossier-accent, #3b82f6);
+  color: #05070c;
+  border-color: var(--dossier-accent, #3b82f6);
+}
+
+.dossier-switcher-btn.is-revert {
+  color: #f8fafc;
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.dossier-switcher-btn.is-revert:hover {
+  background: rgba(239, 68, 68, 0.28);
+  border-color: #ef4444;
+  color: #fff;
+}
+
+.dossier-switcher-dot {
+  width: 6px;
+  height: 6px;
+  background: var(--dossier-accent, #3b82f6);
+  box-shadow: 0 0 8px var(--dossier-accent, #3b82f6);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+html:not([data-layout="dossier"]) .dossier-switcher-dot {
+  background: #64748b;
+  box-shadow: none;
+}
+
+@media (max-width: 991px) {
+  .dossier-switcher {
+    left: 12px;
+    bottom: 78px;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .dossier-switcher-btn {
+    padding: 6px 9px;
+    font-size: 10px;
+  }
+}
+
+/* Mantém o switcher acima da sidebar no desktop quando o dashboard estiver ativo */
+@media (min-width: 992px) {
+  body:has(.m-bottom-nav) .dossier-switcher {
+    left: 96px;
+  }
+}

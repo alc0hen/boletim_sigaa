@@ -145,7 +145,6 @@
         <p>Para o funcionamento do portal acadêmico, armazenamos de forma segura os dados da sua conta:</p>
         <ul>
             <li><strong>Login Direto pelo SIGAA:</strong> Gera uma conta anônima no banco de dados. Suas credenciais são salvas criptografadas para manter a sessão, e os dados do boletim ficam em cache.</li>
-            <li><strong>Login com Google:</strong> A conta é vinculada definitivamente ao seu e-mail, permitindo recuperar a sessão em outros dispositivos.</li>
         </ul>
         <p>Sua senha do SIGAA é essencial para buscar informações. Ela é armazenada sob criptografia simétrica (derivação <code>PBKDF2HMAC</code> com SHA-256 e biblioteca <code>Fernet</code>). A chave mestra de criptografia fica armazenada fora do banco de dados (variáveis de ambiente), tornando inviável a reversão em caso de vazamento.</p>
 

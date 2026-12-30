@@ -1,0 +1,284 @@
+/* =====================================================================
+   BOLETIM APP — DOSSIER LOGIN OVERRIDES
+   Aplica o enquadramento arquitetural (cantoneiras, metadados mono,
+   borda de precisão) ao login preservando a identidade do Boletim.
+   ===================================================================== */
+
+html[data-layout="dossier"] .login-layout {
+  z-index: 2;
+}
+
+html[data-layout="dossier"] .login-brand {
+  border-right: 1px solid color-mix(in srgb, var(--inst-accent, #3b82f6) 22%, transparent);
+}
+
+html[data-layout="dossier"] .brand-title {
+  font-family: 'Lora', serif;
+  letter-spacing: -0.02em;
+}
+
+html[data-layout="dossier"] .brand-subtitle {
+  border-left: 2px solid color-mix(in srgb, var(--inst-accent, #3b82f6) 55%, transparent);
+  padding-left: 16px;
+}
+
+html[data-layout="dossier"] .form-wrapper {
+  position: relative;
+  background: rgba(11, 13, 19, 0.9);
+  border: 1px solid color-mix(in srgb, var(--inst-accent, #3b82f6) 34%, transparent);
+  padding: 2.25rem 2.25rem;
+  margin: 16px 0;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 2px;
+  box-sizing: border-box;
+}
+
+html[data-layout="dossier"] .login-form-container {
+  padding-top: 24px;
+  padding-bottom: 24px;
+  overflow-y: auto;
+}
+
+html[data-layout="dossier"] .field-input,
+html[data-layout="dossier"] .btn-submit {
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Nova animação de login no estilo dossiê (retícula concêntrica + barra de pulso) */
+.dossier-loader-box {
+  display: none;
+}
+
+html[data-layout="dossier"] .login-overlay {
+  background: rgba(6, 8, 12, 0.94);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 20px;
+}
+
+html[data-layout="dossier"] .login-overlay > .login-spinner {
+  display: none !important;
+}
+
+html[data-layout="dossier"] .dossier-loader-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: 100%;
+  max-width: 380px;
+  padding: 36px 28px;
+  background: rgba(11, 13, 19, 0.96);
+  border: 1px solid color-mix(in srgb, var(--inst-accent, #3b82f6) 42%, transparent);
+  border-radius: 2px;
+  position: relative;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.85);
+}
+
+html[data-layout="dossier"] .dossier-loader-box::before,
+html[data-layout="dossier"] .dossier-loader-box::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: var(--inst-accent, #3b82f6);
+  border-style: solid;
+  pointer-events: none;
+}
+
+html[data-layout="dossier"] .dossier-loader-box::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+html[data-layout="dossier"] .dossier-loader-box::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+.dossier-loader-reticle {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dl-ring {
+  position: absolute;
+  border-radius: 50%;
+  border-style: solid;
+  border-color: transparent;
+}
+
+.dl-ring-outer {
+  inset: 0;
+  border-width: 2px;
+  border-top-color: var(--inst-accent, #3b82f6);
+  border-right-color: color-mix(in srgb, var(--inst-accent, #3b82f6) 45%, transparent);
+  animation: dl-spin 2.2s linear infinite;
+}
+
+.dl-ring-inner {
+  inset: 14px;
+  border-width: 1.5px;
+  border-bottom-color: #93c5fd;
+  border-left-color: color-mix(in srgb, var(--inst-accent, #3b82f6) 55%, transparent);
+  animation: dl-spin 1.5s linear infinite reverse;
+}
+
+.dl-core {
+  width: 12px;
+  height: 12px;
+  background: var(--inst-accent, #3b82f6);
+  box-shadow: 0 0 18px var(--inst-accent, #3b82f6);
+  animation: dl-pulse 1.4s ease-in-out infinite;
+}
+
+.dossier-loader-kicker {
+  font-family: var(--dossier-mono, 'JetBrains Mono', monospace);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--inst-accent, #3b82f6);
+  margin-bottom: 8px;
+}
+
+html[data-layout="dossier"] #login-msg {
+  font-family: var(--dossier-mono, 'JetBrains Mono', monospace);
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  margin: 0 0 20px;
+  letter-spacing: 0.04em;
+}
+
+.dossier-loader-bar {
+  width: 100%;
+  height: 2px;
+  background: rgba(148, 163, 184, 0.16);
+  overflow: hidden;
+  position: relative;
+}
+
+.dossier-loader-bar span {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--inst-accent, #3b82f6), transparent);
+  animation: dl-sweep 1.4s ease-in-out infinite;
+}
+
+@keyframes dl-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes dl-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.65); opacity: 0.45; }
+}
+
+@keyframes dl-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(260%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-ring-outer,
+  .dl-ring-inner,
+  .dl-core,
+  .dossier-loader-bar span {
+    animation: none;
+  }
+}
+
+html[data-layout="dossier"] .form-wrapper::before,
+html[data-layout="dossier"] .form-wrapper::after {
+  content: "";
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  border-color: var(--inst-accent, #3b82f6);
+  border-style: solid;
+  pointer-events: none;
+}
+
+html[data-layout="dossier"] .form-wrapper::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+html[data-layout="dossier"] .form-wrapper::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+html[data-layout="dossier"] .form-eyebrow {
+  font-family: var(--dossier-mono);
+  letter-spacing: 0.22em;
+  font-size: 0.7rem;
+}
+
+html[data-layout="dossier"] .field-label {
+  font-family: var(--dossier-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+html[data-layout="dossier"] .field-input,
+html[data-layout="dossier"] .inst-trigger,
+html[data-layout="dossier"] .inst-panel,
+html[data-layout="dossier"] .inst-search input {
+  border-radius: 2px !important;
+  font-family: var(--dossier-mono);
+}
+
+html[data-layout="dossier"] .inst-badge {
+  border-radius: 2px !important;
+  font-family: var(--dossier-mono);
+}
+
+html[data-layout="dossier"] .btn-submit,
+html[data-layout="dossier"] .btn-google {
+  border-radius: 2px !important;
+  font-family: var(--dossier-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+html[data-layout="dossier"] .alert-error,
+html[data-layout="dossier"] .alert-warning {
+  border-radius: 2px !important;
+  border-left-width: 3px !important;
+}
+
+html[data-layout="dossier"] .app-version {
+  font-family: var(--dossier-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+}
+
+@media (max-width: 640px) {
+  html[data-layout="dossier"] .login-form-container {
+    padding: 20px 16px 88px;
+    align-items: center;
+  }
+
+  html[data-layout="dossier"] .form-wrapper {
+    width: 100%;
+    padding: 1.75rem 1.35rem;
+    margin: 0;
+  }
+}

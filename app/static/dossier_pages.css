@@ -1,0 +1,191 @@
+/* =====================================================================
+   BOLETIM APP — DOSSIER PAGES OVERRIDES
+   Para páginas que usam style.css (profile, support, admin, admin_avaliacoes).
+   Preserva cores e identidade do Boletim, aplicando a estrutura arquitetural
+   de sorteios.css e sorteios_admin.css.
+   ===================================================================== */
+
+html[data-layout="dossier"] body {
+  position: relative;
+  background-color: #090b10;
+}
+
+html[data-layout="dossier"] nav,
+html[data-layout="dossier"] .container,
+html[data-layout="dossier"] footer {
+  position: relative;
+  z-index: 2;
+}
+
+html[data-layout="dossier"] nav {
+  background: rgba(9, 11, 16, 0.88);
+  border-bottom: 1px solid var(--dossier-accent-faint);
+}
+
+html[data-layout="dossier"] .logo {
+  font-family: var(--dossier-mono);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Cards & painéis com cantoneiras */
+html[data-layout="dossier"] .card,
+html[data-layout="dossier"] .admin-card,
+html[data-layout="dossier"] .status-card,
+html[data-layout="dossier"] .auth-card {
+  position: relative;
+  background: var(--dossier-surface);
+  border: 1px solid var(--dossier-accent-faint);
+  border-radius: var(--dossier-radius);
+  box-shadow: var(--dossier-shadow);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: visible;
+}
+
+html[data-layout="dossier"] .card::before,
+html[data-layout="dossier"] .card::after,
+html[data-layout="dossier"] .admin-card::before,
+html[data-layout="dossier"] .admin-card::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: var(--dossier-accent);
+  border-style: solid;
+  pointer-events: none;
+}
+
+html[data-layout="dossier"] .card::before,
+html[data-layout="dossier"] .admin-card::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+html[data-layout="dossier"] .card::after,
+html[data-layout="dossier"] .admin-card::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+html[data-layout="dossier"] .admin-val {
+  font-family: var(--dossier-mono);
+  letter-spacing: -0.02em;
+}
+
+html[data-layout="dossier"] .admin-lbl,
+html[data-layout="dossier"] .pix-label {
+  font-family: var(--dossier-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Botões arquiteturais */
+html[data-layout="dossier"] button,
+html[data-layout="dossier"] .btn-primary,
+html[data-layout="dossier"] .btn-secondary,
+html[data-layout="dossier"] .btn-minimal {
+  border-radius: var(--dossier-radius) !important;
+  font-family: var(--dossier-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+html[data-layout="dossier"] .btn-secondary {
+  background: rgba(12, 14, 20, 0.75);
+  border: 1px solid var(--dossier-accent-faint);
+}
+
+html[data-layout="dossier"] .btn-secondary:hover {
+  border-color: var(--dossier-accent);
+  background: var(--dossier-accent-soft);
+}
+
+/* Contas vinculadas (linha de histórico/auditoria) */
+html[data-layout="dossier"] .account-item {
+  background: var(--dossier-surface);
+  border: 1px solid var(--dossier-rule);
+  border-left: 3px solid var(--dossier-rule-strong);
+  border-radius: var(--dossier-radius);
+}
+
+html[data-layout="dossier"] .account-item.active {
+  border-color: var(--dossier-accent-line);
+  border-left-color: var(--dossier-accent);
+  background: var(--dossier-accent-soft);
+}
+
+html[data-layout="dossier"] .inst-badge {
+  font-family: var(--dossier-mono);
+  border-radius: var(--dossier-radius);
+  letter-spacing: 0.1em;
+}
+
+html[data-layout="dossier"] .account-status {
+  font-family: var(--dossier-mono);
+  letter-spacing: 0.14em;
+}
+
+/* PIX / Bilhete perfurado */
+html[data-layout="dossier"] .pix-box {
+  border-radius: var(--dossier-radius);
+  border: 2px dashed rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.06);
+}
+
+/* Inputs & Modais */
+html[data-layout="dossier"] input,
+html[data-layout="dossier"] select,
+html[data-layout="dossier"] .inst-dropdown {
+  border-radius: var(--dossier-radius);
+  font-family: var(--dossier-mono);
+}
+
+html[data-layout="dossier"] .modal-box {
+  border-radius: var(--dossier-radius);
+  background: rgba(10, 12, 18, 0.96);
+  border: 1px solid var(--dossier-accent-line);
+  border-top: 3px solid var(--dossier-accent);
+}
+
+/* Tabelas admin (estilo dossier-table) */
+html[data-layout="dossier"] table {
+  border: 1px solid var(--dossier-rule);
+  background: var(--dossier-surface);
+}
+
+html[data-layout="dossier"] th {
+  font-family: var(--dossier-mono);
+  letter-spacing: 0.15em;
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid var(--dossier-accent-faint);
+}
+
+html[data-layout="dossier"] tr:hover td {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+html[data-layout="dossier"] .badge-nota {
+  border-radius: var(--dossier-radius);
+  font-family: var(--dossier-mono);
+}
+
+html[data-layout="dossier"] .profile-pic,
+html[data-layout="dossier"] .profile-pic-placeholder {
+  border-radius: var(--dossier-radius);
+  border-width: 2px;
+}
+
+html[data-layout="dossier"] footer {
+  font-family: var(--dossier-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  border-top: 1px solid var(--dossier-rule);
+}

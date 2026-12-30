@@ -69,9 +69,13 @@ let data = [];
 
 
     function toggleAccountMenuM() {
+      const sem = document.getElementById('semDropdown-m');
+      if (sem) sem.classList.remove('show');
       document.getElementById('accDropdown-m').classList.toggle('show');
     }
     function toggleSemesterMenuM() {
+      const acc = document.getElementById('accDropdown-m');
+      if (acc) acc.classList.remove('show');
       document.getElementById('semDropdown-m').classList.toggle('show');
     }
 
@@ -1772,7 +1776,9 @@ let data = [];
       document.getElementById('semDropdown-m').classList.remove('show');
     }
 
-    function _doSwitchSemester(sem, labelEl) {
+    let _semesterSwitchTimer = null;
+    function _applySemesterSwitch(sem, labelEl) {
+      _animatedCards.clear();
       if (sem === 'Atual') {
         isHistoryMode = false; data = liveData;
         if (labelEl) labelEl.textContent = 'Atual';
@@ -1874,6 +1880,27 @@ let data = [];
       renderChart();
       renderAchievements();
       updateHeader();
+    }
+
+    function _doSwitchSemester(sem, labelEl) {
+      if (_semesterSwitchTimer) {
+        clearTimeout(_semesterSwitchTimer);
+        _semesterSwitchTimer = null;
+      }
+      const openCards = document.querySelectorAll('#view-list .m-item');
+      if (openCards.length > 0 && document.getElementById('view-list').classList.contains('active')) {
+        openCards.forEach((card, idx) => {
+          card.classList.remove('enter');
+          card.style.setProperty('--close-i', Math.min(idx, 10));
+          card.classList.add('is-closing');
+        });
+        _semesterSwitchTimer = setTimeout(() => {
+          _semesterSwitchTimer = null;
+          _applySemesterSwitch(sem, labelEl);
+        }, 260);
+      } else {
+        _applySemesterSwitch(sem, labelEl);
+      }
     }
 
 

@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Login | Boletim App</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='dossier_theme.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='dossier_login.css') }}">
+    <script src="{{ url_for('static', filename='layout_switcher.js') }}"></script>
 </head>
 <body>
     <div class="ambient-glow"></div>
@@ -29,39 +32,12 @@
                     <div class="alert-error" role="alert">{{ error }}</div>
                 {% endif %}
 
-                <div id="ifal-discontinued-alert" class="alert-warning" style="display: none; border-left-color: #f59e0b; color: #fcd34d; background: rgba(245, 158, 11, 0.05); border-color: rgba(245, 158, 11, 0.2); margin-bottom: 1.5rem; line-height: 1.6;">
-                    <strong style="font-size: 1.05rem; display: block; margin-bottom: 0.5rem; color: #fde68a;">Serviço descontinuado para o IFAL</strong>
-                    O suporte ao SIGAA do IFAL foi suspenso, pois a desenvolvedora não possui mais vínculo ativo com a instituição.<br><br>
-                    Se você é usuário do IFAL e deseja que a plataforma volte a funcionar para a sua instituição, <a href="mailto:al.cohenhs@gmail.com?subject=Interesse%20na%20continuidade%20do%20Boletim%20App%20para%20o%20IFAL&body=Ol%C3%A1%2C%20sou%20aluno%20do%20IFAL%20e%20gostaria%20muito%20que%20o%20Boletim%20App%20continuasse%20funcionando%20para%20n%C3%B3s%21" style="color: #fbbf24; text-decoration: underline; font-weight: bold;">clique aqui</a> para registrar seu interesse na retomada do serviço.<br><br>
-                    <span style="opacity: 0.9; font-size: 0.9em;">O Boletim App facilita sua vida acadêmica? Considere apoiar a manutenção do projeto com qualquer contribuição através do <strong>PIX: 15077538450</strong>.</span>
-                </div>
-
                 <div class="alert-warning" id="sigaa-status-alert" role="status" aria-live="polite"></div>
 
                 <form method="POST" action="{{ url_for('auth.login') }}" id="login-form" novalidate>
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <input type="hidden" name="institution" id="institution-value">
-                    <input type="hidden" name="sigaa_url" id="sigaa-url-value">
-
-                    <div class="field-group" id="instField">
-                        <label class="field-label">Instituição de Ensino</label>
-                        <div class="inst-select-wrapper" id="instDropdown">
-                            <button type="button" class="inst-trigger" id="dropdownTrigger">
-                                <div class="inst-trigger-content">
-                                    <span class="inst-badge" id="triggerBadge">—</span>
-                                    <span id="triggerLabel">Selecione a instituição</span>
-                                </div>
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
-                            </button>
-                            <div class="inst-panel">
-                                <div class="inst-search">
-                                    <input type="text" id="instSearch" placeholder="Buscar instituição..." autocomplete="off">
-                                </div>
-                                <div class="inst-options" id="optionsList"></div>
-                            </div>
-                        </div>
-                        <span class="field-error">Selecione sua instituição de ensino.</span>
-                    </div>
+                    <input type="hidden" name="institution" id="institution-value" value="UFAL">
+                    <input type="hidden" name="sigaa_url" id="sigaa-url-value" value="https://sigaa.sig.ufal.br">
 
                     <div id="login-fields-container">
                         <div class="field-group" id="usernameField">
@@ -83,18 +59,6 @@
                 </form>
 
                 <div id="extra-login-actions">
-                    <div class="divider"><span>Ou</span></div>
-
-                    <a href="{{ url_for('auth.login_google') }}" class="btn-google">
-                        <svg viewBox="0 0 48 48">
-                            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
-                            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
-                            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
-                            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
-                        </svg>
-                        Acessar via Google
-                    </a>
-
                     <div style="margin-top: 1.5rem; text-align: center; font-size: 0.85rem; color: var(--text-muted);">
                         Ao entrar, você concorda com nossos <a href="{{ url_for('dashboard.privacy') }}" style="color: var(--inst-accent); text-decoration: none;">Termos de Uso e Política de Privacidade</a>.
                     </div>
@@ -106,8 +70,17 @@
     </main>
 
     <div id="login-overlay" class="login-overlay">
+        <div class="dossier-loader-box">
+            <div class="dossier-loader-reticle">
+                <span class="dl-ring dl-ring-outer"></span>
+                <span class="dl-ring dl-ring-inner"></span>
+                <span class="dl-core"></span>
+            </div>
+            <div class="dossier-loader-kicker">Autenticação // UFAL</div>
+            <p id="login-msg">Estabelecendo conexão com o SIGAA...</p>
+            <div class="dossier-loader-bar"><span></span></div>
+        </div>
         <div class="login-spinner"></div>
-        <p id="login-msg">Estabelecendo conexão com o SIGAA...</p>
     </div>
 
     <script src="{{ url_for('static', filename='login.js') }}"></script>

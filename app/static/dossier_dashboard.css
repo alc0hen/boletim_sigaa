@@ -1,0 +1,654 @@
+/* =====================================================================
+   BOLETIM APP — DOSSIER DASHBOARD OVERRIDES
+   Aplica o design arquitetural de sorteios.css (cantoneiras, bordas
+   precisas, faixas de metadados, kickers mono, superfícies escuras)
+   ao dashboard sem alterar dashboard.css original.
+   ===================================================================== */
+
+html[data-layout="dossier"] body {
+  position: relative;
+  background-color: #090b10;
+}
+
+html[data-layout="dossier"] .container.main-content,
+html[data-layout="dossier"] .m-alert-strip {
+  position: relative;
+  z-index: 2;
+}
+
+/* Topbar arquitetural minimalista (z-index alto para o dropdown ficar clicável acima do conteúdo) */
+html[data-layout="dossier"] .m-topbar {
+  background: rgba(9, 11, 16, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--dossier-accent-faint);
+  max-width: none;
+  width: 100%;
+  position: sticky;
+  top: 0;
+  z-index: 200;
+}
+
+html[data-layout="dossier"] .account-dropdown-content {
+  z-index: 1200;
+}
+
+@media (min-width: 992px) {
+  html[data-layout="dossier"] .m-topbar {
+    margin-left: 80px;
+    width: calc(100% - 80px);
+    max-width: none;
+  }
+}
+
+html[data-layout="dossier"] .m-logo {
+  font-family: var(--dossier-mono);
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f8fafc;
+}
+
+html[data-layout="dossier"] .m-sem-chip {
+  font-family: var(--dossier-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border-radius: var(--dossier-radius);
+  background: rgba(12, 14, 20, 0.85);
+  border: 1px solid var(--dossier-accent-line);
+  color: var(--dossier-accent);
+  padding: 6px 12px;
+}
+
+html[data-layout="dossier"] .m-sem-chip:hover {
+  background: var(--dossier-accent);
+  color: #05070c;
+  box-shadow: 0 0 18px var(--dossier-accent-glow);
+}
+
+html[data-layout="dossier"] .m-status-text {
+  font-family: var(--dossier-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* Sidebar / Bottom-nav com linha arquitetural */
+html[data-layout="dossier"] .m-bottom-nav {
+  background: rgba(9, 11, 16, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: var(--dossier-rule);
+}
+
+@media (min-width: 992px) {
+  html[data-layout="dossier"] .m-bottom-nav {
+    border-right: 1px solid var(--dossier-accent-faint);
+  }
+}
+
+html[data-layout="dossier"] .m-nav-btn {
+  border-radius: var(--dossier-radius);
+  border: 1px solid transparent;
+}
+
+html[data-layout="dossier"] .m-nav-btn.active {
+  background: var(--dossier-accent-soft);
+  border-color: var(--dossier-accent-line);
+  color: var(--dossier-accent);
+}
+
+html[data-layout="dossier"] .m-nav-label {
+  font-family: var(--dossier-mono);
+  letter-spacing: 0.08em;
+}
+
+/* Títulos de seção e cabeçalhos de grupo (kicker mono + linha) */
+html[data-layout="dossier"] .view-section > h3 {
+  font-family: var(--dossier-mono);
+  font-size: 0.85rem !important;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #f1f5f9;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--dossier-accent-faint);
+  margin-bottom: 20px !important;
+}
+
+html[data-layout="dossier"] .m-group-header {
+  border-bottom: 1px solid var(--dossier-rule);
+  padding: 0 2px 10px;
+  margin-bottom: 14px;
+}
+
+html[data-layout="dossier"] .m-group-dot {
+  border-radius: 0;
+  width: 7px;
+  height: 7px;
+  box-shadow: 0 0 8px currentColor;
+}
+
+html[data-layout="dossier"] .m-group-title {
+  font-family: var(--dossier-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  color: #cbd5e1;
+}
+
+html[data-layout="dossier"] .m-group-count {
+  font-family: var(--dossier-mono);
+  border-radius: var(--dossier-radius);
+  border: 1px solid var(--dossier-rule);
+  background: rgba(12, 14, 20, 0.7);
+  color: var(--dossier-accent);
+  padding: 2px 7px;
+}
+
+/* Cards de disciplina — estilo dossiê com cantoneiras */
+html[data-layout="dossier"] .m-item {
+  background: var(--dossier-surface);
+  border: 1px solid var(--dossier-rule);
+  border-radius: var(--dossier-radius);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  overflow: visible;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+html[data-layout="dossier"] .m-item::before,
+html[data-layout="dossier"] .m-item::after {
+  content: "";
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-color: var(--dossier-accent-line);
+  border-style: solid;
+  pointer-events: none;
+  transition: border-color 0.2s ease, width 0.2s ease, height 0.2s ease;
+}
+
+html[data-layout="dossier"] .m-item::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+html[data-layout="dossier"] .m-item::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+html[data-layout="dossier"] .m-item:hover {
+  border-color: var(--dossier-accent-line);
+  background: var(--dossier-surface-elev);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--dossier-accent-faint);
+}
+
+html[data-layout="dossier"] .m-item:hover::before,
+html[data-layout="dossier"] .m-item:hover::after {
+  border-color: var(--dossier-accent);
+  width: 14px;
+  height: 14px;
+}
+
+html[data-layout="dossier"] .m-item-bar {
+  width: 3px;
+  border-radius: 0;
+  height: 44px;
+}
+
+html[data-layout="dossier"] .m-item-name {
+  font-family: var(--font-main);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+html[data-layout="dossier"] .m-item-sub {
+  font-family: var(--dossier-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+}
+
+html[data-layout="dossier"] .m-item-score {
+  font-family: var(--dossier-mono);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+html[data-layout="dossier"] .m-item-score-lbl,
+html[data-layout="dossier"] .m-item-needed {
+  font-family: var(--dossier-mono);
+  letter-spacing: 0.12em;
+}
+
+/* Mini-badges de notas (estilo selo/etiqueta técnica) */
+html[data-layout="dossier"] .m-badge,
+html[data-layout="dossier"] .badge {
+  border-radius: var(--dossier-radius);
+  font-family: var(--dossier-mono);
+  border: 1px solid var(--dossier-rule);
+}
+
+html[data-layout="dossier"] .bd-ok {
+  border-color: rgba(16, 185, 129, 0.4);
+}
+html[data-layout="dossier"] .bd-warn {
+  border-color: rgba(245, 158, 11, 0.4);
+}
+html[data-layout="dossier"] .bd-danger {
+  border-color: rgba(239, 68, 68, 0.4);
+}
+html[data-layout="dossier"] .bd-info {
+  border-color: var(--dossier-accent-line);
+}
+
+/* Faixa de estatísticas — estilo dossier-meta-strip */
+html[data-layout="dossier"] .stat-grid {
+  gap: 0;
+  border: 1px solid var(--dossier-accent-faint);
+  background: var(--dossier-surface);
+  position: relative;
+  border-radius: var(--dossier-radius);
+  box-shadow: var(--dossier-shadow);
+}
+
+html[data-layout="dossier"] .stat-grid::before,
+html[data-layout="dossier"] .stat-grid::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: var(--dossier-accent);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 2;
+}
+
+html[data-layout="dossier"] .stat-grid::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+html[data-layout="dossier"] .stat-grid::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+html[data-layout="dossier"] .stat-box {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--dossier-rule);
+  border-bottom: 1px solid var(--dossier-rule);
+  border-radius: 0;
+  padding: 18px 16px;
+}
+
+html[data-layout="dossier"] .stat-val {
+  font-family: var(--dossier-mono);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+html[data-layout="dossier"] .stat-lbl {
+  font-family: var(--dossier-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+/* Dropdowns arquiteturais */
+html[data-layout="dossier"] .account-dropdown-content {
+  border-radius: var(--dossier-radius);
+  border: 1px solid var(--dossier-accent-line);
+  background: rgba(10, 12, 18, 0.96);
+  backdrop-filter: blur(10px);
+}
+
+html[data-layout="dossier"] .account-dropdown-content button,
+html[data-layout="dossier"] .account-dropdown-content a {
+  border-radius: var(--dossier-radius);
+  font-family: var(--dossier-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.04em;
+}
+
+/* Alert strip com borda lateral forte */
+html[data-layout="dossier"] .m-alert-strip {
+  border-radius: var(--dossier-radius);
+  border-left: 3px solid var(--dossier-accent);
+  font-family: var(--dossier-mono);
+  font-size: 11.5px;
+}
+
+/* Modais no estilo dossier-frame */
+html[data-layout="dossier"] .modal-content {
+  border-radius: var(--dossier-radius);
+  background: rgba(10, 12, 18, 0.96);
+  border: 1px solid var(--dossier-accent-line);
+  border-top: 3px solid var(--dossier-accent);
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.85);
+}
+
+html[data-layout="dossier"] .modal-content input,
+html[data-layout="dossier"] .modal-content select {
+  border-radius: var(--dossier-radius);
+  font-family: var(--dossier-mono);
+}
+
+/* Cards de gráficos / análises (#view-stats .card) no mesmo estilo de .stat-grid */
+html[data-layout="dossier"] #view-stats .card {
+  position: relative;
+  background: var(--dossier-surface);
+  border: 1px solid var(--dossier-accent-faint);
+  border-radius: var(--dossier-radius);
+  padding: 20px 22px;
+  box-shadow: var(--dossier-shadow);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: visible;
+}
+
+html[data-layout="dossier"] #view-stats .card::before,
+html[data-layout="dossier"] #view-stats .card::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-color: var(--dossier-accent);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 2;
+}
+
+html[data-layout="dossier"] #view-stats .card::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+html[data-layout="dossier"] #view-stats .card::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+html[data-layout="dossier"] #view-stats .card > h3 {
+  font-family: var(--dossier-mono);
+  font-size: 11px !important;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+  padding-bottom: 10px;
+  margin-bottom: 14px !important;
+  border-bottom: 1px solid var(--dossier-rule);
+}
+
+html[data-layout="dossier"] #btn-force-update {
+  font-family: var(--dossier-mono);
+  font-size: 11px !important;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-radius: var(--dossier-radius);
+  border: 1px solid var(--dossier-accent-line) !important;
+  background: rgba(12, 14, 20, 0.85) !important;
+  color: var(--dossier-accent) !important;
+  transition: all 0.2s ease;
+}
+
+html[data-layout="dossier"] #btn-force-update:hover {
+  background: var(--dossier-accent) !important;
+  color: #05070c !important;
+  box-shadow: 0 0 18px var(--dossier-accent-glow);
+}
+
+/* Grade Curricular (#view-grade) alinhada a .stat-grid / estilo dossiê */
+html[data-layout="dossier"] #view-grade .gr-eyebrow,
+html[data-layout="dossier"] #view-grade .gr-period-t,
+html[data-layout="dossier"] #view-grade .gr-nota,
+html[data-layout="dossier"] #view-grade .gr-meta,
+html[data-layout="dossier"] #view-grade .gr-pill,
+html[data-layout="dossier"] #view-grade .gr-cod {
+  font-family: var(--dossier-mono);
+}
+
+html[data-layout="dossier"] #view-grade .gr-prog,
+html[data-layout="dossier"] #view-grade .gr-item {
+  position: relative;
+  background: var(--dossier-surface);
+  border: 1px solid var(--dossier-rule);
+  border-radius: var(--dossier-radius);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+
+html[data-layout="dossier"] #view-grade .gr-prog {
+  border-color: var(--dossier-accent-faint);
+}
+
+html[data-layout="dossier"] #view-grade .gr-prog::before,
+html[data-layout="dossier"] #view-grade .gr-prog::after {
+  content: "";
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--dossier-accent);
+  border-style: solid;
+  pointer-events: none;
+}
+
+html[data-layout="dossier"] #view-grade .gr-prog::before {
+  top: -1px;
+  left: -1px;
+  border-width: 2px 0 0 2px;
+}
+
+html[data-layout="dossier"] #view-grade .gr-prog::after {
+  bottom: -1px;
+  right: -1px;
+  border-width: 0 2px 2px 0;
+}
+
+html[data-layout="dossier"] #view-grade .gr-item {
+  border-left-width: 3px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+html[data-layout="dossier"] #view-grade .gr-item:hover {
+  border-color: var(--dossier-accent-line);
+  background: var(--dossier-surface-elev);
+}
+
+html[data-layout="dossier"] #view-grade .gr-bar,
+html[data-layout="dossier"] #view-grade .gr-bar > span,
+html[data-layout="dossier"] #view-grade .gr-bar > div {
+  border-radius: 0;
+}
+
+html[data-layout="dossier"] #view-grade .gr-pill,
+html[data-layout="dossier"] #view-grade .gr-cod,
+html[data-layout="dossier"] #view-grade .gr-aviso {
+  border-radius: var(--dossier-radius);
+}
+
+html[data-layout="dossier"] #view-grade .gr-aviso {
+  border-left: 3px solid var(--dossier-accent);
+  background: var(--dossier-surface);
+}
+
+html[data-layout="dossier"] #view-grade .gr-period-t {
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--dossier-rule);
+  padding-bottom: 8px;
+}
+
+/* Status Reprovada em vermelho na Grade Curricular */
+html[data-layout="dossier"] #view-grade .gr-item.gr-reprovada {
+  border-color: rgba(239, 68, 68, 0.35);
+  border-left-color: #ef4444;
+  background: rgba(239, 68, 68, 0.06);
+}
+
+html[data-layout="dossier"] #view-grade .gr-item.gr-reprovada .gr-dot {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.6);
+}
+
+html[data-layout="dossier"] #view-grade .gr-item.gr-reprovada .gr-pill {
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  background: rgba(239, 68, 68, 0.14);
+}
+
+html[data-layout="dossier"] #view-grade .gr-item.gr-reprovada:hover {
+  border-color: rgba(239, 68, 68, 0.65);
+  background: rgba(239, 68, 68, 0.11);
+}
+
+/* =====================================================================
+   Animação exclusiva "Abertura pelas Pontas" (Bracket Unfold)
+   Os cards abrem sequencialmente um a um a partir das duas cantoneiras
+   diagonais (superior esquerda e inferior direita), e se fecham antes de
+   abrir o próximo semestre.
+   ===================================================================== */
+html[data-layout="dossier"] .m-item.enter {
+  opacity: 0;
+  animation: dossier-card-unfold 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 115ms);
+  will-change: clip-path, opacity, transform;
+}
+
+html[data-layout="dossier"] .m-item.enter::before {
+  animation: dossier-bracket-tl 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 115ms);
+}
+
+html[data-layout="dossier"] .m-item.enter::after {
+  animation: dossier-bracket-br 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 115ms);
+}
+
+html[data-layout="dossier"] .m-item.is-closing {
+  animation: dossier-card-fold 0.22s cubic-bezier(0.55, 0, 0.85, 0.3) forwards;
+  animation-delay: calc(var(--close-i, 0) * 18ms);
+  pointer-events: none;
+}
+
+@keyframes dossier-card-unfold {
+  0% {
+    opacity: 0;
+    clip-path: inset(46% 48% 46% 48%);
+  }
+  18% {
+    opacity: 1;
+    clip-path: inset(44% 46% 44% 46%);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(-12px -12px -12px -12px);
+  }
+}
+
+@keyframes dossier-bracket-tl {
+  0% {
+    opacity: 0;
+    top: 46%;
+    left: 48%;
+    width: 14px;
+    height: 14px;
+    border-color: var(--dossier-accent);
+  }
+  18% {
+    opacity: 1;
+    top: 44%;
+    left: 46%;
+    border-color: var(--dossier-accent);
+  }
+  100% {
+    opacity: 1;
+    top: -1px;
+    left: -1px;
+    width: 11px;
+    height: 11px;
+    border-color: var(--dossier-accent-line);
+  }
+}
+
+@keyframes dossier-bracket-br {
+  0% {
+    opacity: 0;
+    bottom: 46%;
+    right: 48%;
+    width: 14px;
+    height: 14px;
+    border-color: var(--dossier-accent);
+  }
+  18% {
+    opacity: 1;
+    bottom: 44%;
+    right: 46%;
+    border-color: var(--dossier-accent);
+  }
+  100% {
+    opacity: 1;
+    bottom: -1px;
+    right: -1px;
+    width: 11px;
+    height: 11px;
+    border-color: var(--dossier-accent-line);
+  }
+}
+
+@keyframes dossier-card-fold {
+  0% {
+    opacity: 1;
+    clip-path: inset(-12px -12px -12px -12px);
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(46% 48% 46% 48%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-layout="dossier"] .m-item.enter,
+  html[data-layout="dossier"] .m-item.enter::before,
+  html[data-layout="dossier"] .m-item.enter::after,
+  html[data-layout="dossier"] .m-item.is-closing {
+    animation: none !important;
+    opacity: 1 !important;
+    clip-path: none !important;
+    transform: none !important;
+  }
+}
+
+/* Mantém a assinatura do dev redonda (combina com o avatar circular) */
+html[data-layout="dossier"] .dev-signature {
+  border-radius: 999px;
+  border-color: var(--dossier-accent-faint);
+}
+
+/* Scrollbar sutil alinhada */
+html[data-layout="dossier"] ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+html[data-layout="dossier"] ::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.35);
+}
+html[data-layout="dossier"] ::-webkit-scrollbar-thumb {
+  background: var(--dossier-accent-faint);
+  border-radius: 0;
+}
+html[data-layout="dossier"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--dossier-accent-line);
+}
