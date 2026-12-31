@@ -5,6 +5,8 @@ from typing import Any, Optional
 import redis.asyncio as aioredis
 logger = logging.getLogger(__name__)
 REDIS_URL = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
+REDIS_CLIENT_NAME = os.getenv('REDIS_CLIENT_NAME', 'boletim-app')
+
 def _make_redis_client() -> aioredis.Redis:
     return aioredis.from_url(
         REDIS_URL,
@@ -15,6 +17,7 @@ def _make_redis_client() -> aioredis.Redis:
         socket_keepalive=True,
         health_check_interval=30,
         retry_on_timeout=True,
+        client_name=REDIS_CLIENT_NAME,
     )
 
 

@@ -7,9 +7,16 @@ from hypercorn.config import Config
 app = create_app()
 asgi_app = app
 logger = logging.getLogger(__name__)
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qsl, urlencode, urlunparse
 WS_URL = os.getenv('WS_URL')
+REDIS_CLIENT_NAME = os.getenv('REDIS_CLIENT_NAME', 'boletim-app')
 _bridge_ready = asyncio.Event()
+
+def _ws_url_with_client(url: str) -> str:
+    parsed = urlparse(url)
+    params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    params.setdefault('client', REDIS_CLIENT_NAME)
+    return urlunparse(parsed._replace(query=urlencode(params)))
 
 def _get_bridge_port() -> int:
     redis_url = os.getenv('REDIS_URL', '')
@@ -25,7 +32,7 @@ def _get_bridge_port() -> int:
 async def handle_client(reader, writer):
     import websockets
     try:
-        async with websockets.connect(WS_URL) as ws:
+        async with websockets.connect(_ws_url_with_client(WS_URL)) as ws:
 
             async def tcp_to_ws():
                 while True:
