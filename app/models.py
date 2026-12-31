@@ -101,7 +101,7 @@ class ClaimedAchievement(Base):
     id = Column(Integer, primary_key=True)
     user_id = Column(Integer, ForeignKey('users.id'), nullable=False)
     achievement_id = Column(String(50), nullable=False)
-    claimed_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+    claimed_at = Column(DateTime, default=lambda: datetime.now(timezone.utc).replace(tzinfo=None))
     user = relationship('User', back_populates='claimed_achievements')
     __table_args__ = (UniqueConstraint('user_id', 'achievement_id', name='uq_user_achievement'),)
 

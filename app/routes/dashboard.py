@@ -356,7 +356,7 @@ async def claim_achievement():
             }
         )
 
-    return jsonify({'success': True, 'claimed_at': new_claim.claimed_at.isoformat()})
+    return jsonify({'success': True, 'claimed_at': new_claim.claimed_at.isoformat() if new_claim.claimed_at else None})
 
 
 @bp.route('/onboarding')

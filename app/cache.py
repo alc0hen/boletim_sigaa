@@ -41,11 +41,11 @@ async def run_redis(op):
         except Exception:
             pass
         return await op(client)
-_DEFAULT_TTLS: dict[str, int] = {'profile': 600, 'history': 600, 'historico': 30, 'notas': 30}
-_FALLBACK_TTL = 30
+_DEFAULT_TTLS: dict[str, int] = {'profile': 3600, 'history': 7200, 'historico': 300, 'notas': 120}
+_FALLBACK_TTL = 120
 import time
 _local_cache: dict[str, tuple[Any, float]] = {}
-_MAX_LOCAL_CACHE = 2000
+_MAX_LOCAL_CACHE = 4000
 
 def _prune_local_cache():
     now = time.time()

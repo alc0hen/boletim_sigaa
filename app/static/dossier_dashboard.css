@@ -522,25 +522,67 @@ html[data-layout="dossier"] #view-grade .gr-item.gr-reprovada:hover {
    ===================================================================== */
 html[data-layout="dossier"] .m-item.enter {
   opacity: 0;
-  animation: dossier-card-unfold 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  animation-delay: calc(var(--i, 0) * 115ms);
+  animation: dossier-card-unfold 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 145ms);
   will-change: clip-path, opacity, transform;
 }
 
 html[data-layout="dossier"] .m-item.enter::before {
-  animation: dossier-bracket-tl 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  animation-delay: calc(var(--i, 0) * 115ms);
+  animation: dossier-bracket-tl 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 145ms);
 }
 
 html[data-layout="dossier"] .m-item.enter::after {
-  animation: dossier-bracket-br 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  animation-delay: calc(var(--i, 0) * 115ms);
+  animation: dossier-bracket-br 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 145ms);
 }
 
 html[data-layout="dossier"] .m-item.is-closing {
-  animation: dossier-card-fold 0.22s cubic-bezier(0.55, 0, 0.85, 0.3) forwards;
-  animation-delay: calc(var(--close-i, 0) * 18ms);
+  animation: dossier-card-fold 0.28s cubic-bezier(0.55, 0, 0.85, 0.3) forwards;
+  animation-delay: calc(var(--close-i, 0) * 22ms);
   pointer-events: none;
+}
+
+/* Modo leve (< 6 GB RAM): simplifica animações sem desligá-las */
+html[data-motion="lite"] .m-item,
+html[data-motion="lite"] #view-stats .card,
+html[data-motion="lite"] .m-topbar,
+html[data-motion="lite"] .m-bottom-nav,
+html[data-motion="lite"] .form-wrapper {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-motion="lite"] .dossier-scanline {
+  display: none !important;
+  animation: none !important;
+}
+
+html[data-motion="lite"] .m-item.enter {
+  animation: dossier-card-lite-in 0.38s ease-out forwards;
+  animation-delay: calc(var(--i, 0) * 65ms);
+  will-change: opacity, transform;
+}
+
+html[data-motion="lite"] .m-item.enter::before,
+html[data-motion="lite"] .m-item.enter::after {
+  animation: none;
+  opacity: 1;
+}
+
+html[data-motion="lite"] .m-item.is-closing {
+  animation: dossier-card-lite-out 0.16s ease-in forwards;
+  animation-delay: 0ms;
+}
+
+@keyframes dossier-card-lite-in {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes dossier-card-lite-out {
+  0% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-6px); }
 }
 
 @keyframes dossier-card-unfold {
